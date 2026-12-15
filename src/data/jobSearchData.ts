@@ -183,6 +183,23 @@ export function formatFrDate(iso?: string): string {
   return `${d}/${m}/${y}`;
 }
 
+export function isJobRelanceDone(
+  job: JobApplicationRecord,
+  todayIso: string
+): boolean {
+  if (job.dateEntretien) return true;
+  if (!job.dateRelance) return false;
+  if (job.statut === 'À relancer') return false;
+  if (job.dateRelance < todayIso) return true;
+  if (job.dateRelance === todayIso) {
+    const isSameDayPlanned =
+      job.prochaineEtapeDate === job.dateRelance &&
+      /^relancer\b/i.test((job.prochaineEtapeLabel || '').trim());
+    return !isSameDayPlanned;
+  }
+  return false;
+}
+
 export function getEffectiveNextStep(
   job: JobApplicationRecord,
   todayIso: string
@@ -259,10 +276,46 @@ export function getEffectiveNextStep(
     job.statut === 'À relancer' ||
     Boolean(job.dateEnvoi);
   if (isSent) {
+    if (isJobRelanceDone(job, todayIso)) {
+      if (job.prochaineEtapeDate && job.prochaineEtapeDate > todayIso) {
+        const days = diffDaysIso(todayIso, job.prochaineEtapeDate);
+        const windowDate = formatRelanceWindowDate(job.prochaineEtapeDate);
+        return {
+          kind: 'custom',
+          date: job.prochaineEtapeDate,
+          label: job.prochaineEtapeLabel || `Suivi ${job.entreprise}`,
+          detail:
+            days !== null && days <= 3
+              ? `${windowDate} (dans ${days} j)`
+              : `Prévu ${windowDate} (dans ${days} j)`,
+          isSuggestedDate: false,
+          daysDiff: days,
+          level: days !== null && days <= 3 ? 'soon' : 'planned',
+        };
+      }
+      return {
+        kind: 'custom',
+        date: '',
+        label: job.dateEntretien
+          ? job.dateRemerciement
+            ? 'Entretien & merci effectués'
+            : 'Suite entretien · retour / merci'
+          : `Relance effectuée (${formatFrDate(job.dateRelance)})`,
+        detail: 'En attente de retour entreprise',
+        isSuggestedDate: false,
+        daysDiff: null,
+        level: 'none',
+      };
+    }
+
     const explicitRelance = job.dateRelance;
     const rawTarget =
       explicitRelance || (job.dateEnvoi ? computeAutoRelanceDate(job.dateEnvoi, 7) : '');
-    const targetRelance = rawTarget ? clampToRelanceWorkday(rawTarget) : '';
+    const targetRelance = rawTarget
+      ? rawTarget > todayIso
+        ? clampToRelanceWorkday(rawTarget)
+        : rawTarget
+      : '';
     if (targetRelance) {
       const days = diffDaysIso(todayIso, targetRelance);
       const isSuggested = !explicitRelance;

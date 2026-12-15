@@ -34,6 +34,7 @@ import {
   getRelanceTimeSlot,
   isJobClosedStatus,
   isJobIgnoredStatus,
+  isJobRelanceDone,
   isJobStandbyStatus,
 } from '../data/jobSearchData';
 import type {
@@ -255,22 +256,27 @@ export function UnifiedCalendarView({
         });
       }
       const effectiveRelanceDate = j.dateRelance
-        ? clampToRelanceWorkday(j.dateRelance)
+        ? j.dateRelance > todayIso
+          ? clampToRelanceWorkday(j.dateRelance)
+          : j.dateRelance
         : j.dateEnvoi && !j.dateEntretien
         ? computeAutoRelanceDate(j.dateEnvoi, 7)
         : '';
       if (effectiveRelanceDate) {
         const slot = getRelanceTimeSlot(effectiveRelanceDate);
+        const relanceDone = isJobRelanceDone(j, todayIso);
         merged.push({
           id: `job-rel-${j.id}`,
-          title: `Relance candidature · ${j.entreprise}${!j.dateRelance ? ' (J+7 ouvré)' : ''}`,
+          title: relanceDone
+            ? `Relance effectuée · ${j.entreprise}`
+            : `Relance candidature · ${j.entreprise}${!j.dateRelance ? ' (J+7 ouvré)' : ''}`,
           date: effectiveRelanceDate,
           time: slot.time,
           category: 'emploi',
-          done: false,
+          done: relanceDone,
           linkedJobId: j.id,
           isSystemSynced: true,
-          priority: 'high',
+          priority: relanceDone ? 'low' : 'high',
           description: `${slot.shortDay}${slot.slotLabel ? ` ${slot.slotLabel}` : ''} · ${j.poste} · Score ${j.scoreSur10}/10${j.dateEnvoi ? ` · Envoyée le ${j.dateEnvoi}` : ''}`,
         });
       }

@@ -49,6 +49,7 @@ import {
   isJobFilledStatus,
   isJobIgnoredStatus,
   isJobNegativeStatus,
+  isJobRelanceDone,
   isJobSentOrInProgressStatus,
   isJobSnoozedOrIgnoredStatus,
   isJobStandbyStatus,
@@ -1753,20 +1754,14 @@ export function JobSearchView({
                 const paruDate = job.dateParution || '';
                 const standbyReminder = job.dateRappelStandby || job.prochaineEtapeDate || '';
                 const effectiveRelance = job.dateRelance
-                  ? clampToRelanceWorkday(job.dateRelance)
+                  ? job.dateRelance > todayIso
+                    ? clampToRelanceWorkday(job.dateRelance)
+                    : job.dateRelance
                   : job.dateEnvoi
                   ? computeAutoRelanceDate(job.dateEnvoi, 7)
                   : '';
 
-                const relancePendingPlanned =
-                  Boolean(effectiveRelance) &&
-                  (!job.dateRelance ||
-                    job.dateRelance > todayIso ||
-                    (job.dateRelance === job.prochaineEtapeDate &&
-                      /relancer/i.test(job.prochaineEtapeLabel || '')));
-                const relanceDone =
-                  Boolean(job.dateEntretien) ||
-                  (Boolean(job.dateRelance) && !relancePendingPlanned);
+                const relanceDone = isJobRelanceDone(job, todayIso);
                 const paruDone = Boolean(paruDate) && paruDate <= todayIso;
                 const envoiDone = Boolean(job.dateEnvoi) && job.dateEnvoi <= todayIso;
                 const entretienDone =
@@ -1777,8 +1772,9 @@ export function JobSearchView({
                 const relanceIsUrgent =
                   !relanceDone &&
                   Boolean(effectiveRelance) &&
-                  nextStep?.kind === 'relance' &&
-                  nextStep?.level === 'urgent';
+                  (job.statut === 'À relancer' ||
+                    (nextStep?.kind === 'relance' && nextStep?.level === 'urgent') ||
+                    effectiveRelance <= todayIso);
 
                 const milestones: Array<{
                   key: string;
@@ -2057,6 +2053,8 @@ export function JobSearchView({
                                   nextStep.kind === 'relance' ||
                                   nextStep.level === 'planned'
                                 ? 'bg-sky-100 text-sky-950 border border-sky-300'
+                                : /relance effectuée/i.test(nextStep.label)
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                                 : 'bg-slate-100 text-slate-600 border border-slate-200'
                             }`}
                           >
@@ -2347,6 +2345,8 @@ export function JobSearchView({
                           ? 'bg-violet-50 border-violet-200 text-violet-950'
                           : step.level === 'soon' || step.kind === 'relance'
                           ? 'bg-sky-50 border-sky-300 text-sky-950'
+                          : step.level === 'none' && /relance effectuée/i.test(step.label)
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                           : 'bg-slate-50 border-slate-200 text-slate-800'
                       }`}
                     >
@@ -2796,8 +2796,16 @@ export function JobSearchView({
                           2. Relance
                         </span>
                         {selectedJob.dateRelance && (
-                          <span className="text-[10px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
-                            {`${getRelanceTimeSlot(selectedJob.dateRelance).shortDay} ${getRelanceTimeSlot(selectedJob.dateRelance).slotLabel}`.trim()}
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                              isJobRelanceDone(selectedJob, todayIso)
+                                ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                                : 'text-sky-800 bg-sky-50 border-sky-200'
+                            }`}
+                          >
+                            {isJobRelanceDone(selectedJob, todayIso)
+                              ? 'Effectuée'
+                              : `${getRelanceTimeSlot(selectedJob.dateRelance).shortDay} ${getRelanceTimeSlot(selectedJob.dateRelance).slotLabel}`.trim()}
                           </span>
                         )}
                       </div>
@@ -2808,17 +2816,33 @@ export function JobSearchView({
                           onChange={(e) => {
                             const rawVal = e.target.value;
                             const wd = rawVal ? getIsoWeekday(rawVal) : null;
-                            const val = rawVal ? clampToRelanceWorkday(rawVal) : '';
-                            if (rawVal && (wd === 0 || wd === 6)) {
+                            const shouldClampWeekend = Boolean(
+                              rawVal && rawVal > todayIso && (wd === 0 || wd === 6)
+                            );
+                            const val = shouldClampWeekend
+                              ? clampToRelanceWorkday(rawVal)
+                              : rawVal;
+                            if (shouldClampWeekend) {
                               setSavedNotice(
                                 'Week-end décalé au lundi après-midi (relances uniquement du lundi après-midi au vendredi matin).'
                               );
                             }
+                            const isPastRelance = Boolean(val && val < todayIso);
                             updateJob(selectedJob.id, {
                               dateRelance: val,
-                              prochaineEtapeDate: val || selectedJob.prochaineEtapeDate,
+                              statut:
+                                isPastRelance && selectedJob.statut === 'À relancer'
+                                  ? 'Envoyée'
+                                  : selectedJob.statut,
+                              prochaineEtapeDate: isPastRelance
+                                ? selectedJob.prochaineEtapeDate === selectedJob.dateRelance
+                                  ? val
+                                  : selectedJob.prochaineEtapeDate
+                                : val || selectedJob.prochaineEtapeDate,
                               prochaineEtapeLabel: val
-                                ? `Relancer ${selectedJob.entreprise}`
+                                ? isPastRelance
+                                  ? `Suivi relance ${selectedJob.entreprise}`
+                                  : `Relancer ${selectedJob.entreprise}`
                                 : selectedJob.prochaineEtapeLabel,
                             });
                           }}
@@ -3450,13 +3474,31 @@ export function JobSearchView({
                             value={job.dateRelance}
                             onChange={(e) => {
                               const raw = e.target.value;
-                              const val = raw ? clampToRelanceWorkday(raw) : '';
-                              if (raw && val !== raw) {
+                              const wd = raw ? getIsoWeekday(raw) : null;
+                              const shouldClampWeekend = Boolean(
+                                raw && raw > todayIso && (wd === 0 || wd === 6)
+                              );
+                              const val = shouldClampWeekend
+                                ? clampToRelanceWorkday(raw)
+                                : raw;
+                              if (shouldClampWeekend) {
                                 setSavedNotice(
                                   'Week-end décalé au lundi après-midi (fenêtre lun. apr.-midi → ven. matin).'
                                 );
                               }
-                              updateJob(job.id, { dateRelance: val });
+                              const isPastRelance = Boolean(val && val < todayIso);
+                              updateJob(job.id, {
+                                dateRelance: val,
+                                statut:
+                                  isPastRelance && job.statut === 'À relancer'
+                                    ? 'Envoyée'
+                                    : job.statut,
+                                prochaineEtapeLabel:
+                                  isPastRelance &&
+                                  /^relancer\b/i.test((job.prochaineEtapeLabel || '').trim())
+                                    ? `Suivi relance ${job.entreprise}`
+                                    : job.prochaineEtapeLabel,
+                              });
                             }}
                             className="px-1.5 py-1 text-xs font-mono border border-slate-200 rounded bg-white"
                           />
