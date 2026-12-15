@@ -345,6 +345,21 @@ export interface JobScoreBreakdown {
   proximiteProfil: number; // 0..10
 }
 
+export type JobInterviewMode = 'Visio' | 'Téléphone' | 'Présentiel' | 'À confirmer';
+export type JobInterviewStatus = 'Planifié' | 'Effectué' | 'Annulé';
+
+export interface JobInterviewRound {
+  id: string;
+  round: number; // 1, 2, 3...
+  date: string; // YYYY-MM-DD or ''
+  time: string; // HH:mm or ''
+  mode: JobInterviewMode;
+  locationOrLink: string; // Visio URL or address or ''
+  contacts: string; // Interlocuteurs (RH, Manager, DG...)
+  status: JobInterviewStatus;
+  notes: string; // Préparation ou compte-rendu
+}
+
 export interface JobApplicationRecord {
   id: string;
   excelOrder: number;
@@ -372,6 +387,7 @@ export interface JobApplicationRecord {
   dateEnvoi: string; // YYYY-MM-DD
   dateRelance: string; // YYYY-MM-DD
   dateEntretien: string; // YYYY-MM-DD
+  entretiens?: JobInterviewRound[];
   dateRemerciement: string; // YYYY-MM-DD
   prochaineEtapeDate: string; // YYYY-MM-DD
   prochaineEtapeLabel: string;

@@ -1,8 +1,24 @@
 import type {
   JobApplicationRecord,
   JobApplicationStatus,
+  JobInterviewMode,
+  JobInterviewRound,
+  JobInterviewStatus,
   TargetCompanyWatch,
 } from '../types/app';
+
+export const JOB_INTERVIEW_MODE_OPTIONS: JobInterviewMode[] = [
+  'Visio',
+  'Téléphone',
+  'Présentiel',
+  'À confirmer',
+];
+
+export const JOB_INTERVIEW_STATUS_OPTIONS: JobInterviewStatus[] = [
+  'Planifié',
+  'Effectué',
+  'Annulé',
+];
 
 export const JOB_STATUS_OPTIONS: JobApplicationStatus[] = [
   'À analyser',
@@ -183,11 +199,89 @@ export function formatFrDate(iso?: string): string {
   return `${d}/${m}/${y}`;
 }
 
+export function getEffectiveInterviews(
+  job: JobApplicationRecord,
+  todayIso?: string
+): JobInterviewRound[] {
+  if (Array.isArray(job.entretiens) && job.entretiens.length > 0) {
+    return [...job.entretiens]
+      .sort((a, b) => (a.round || 1) - (b.round || 1))
+      .map((r, idx) => ({
+        id: r.id || `ent-${idx + 1}`,
+        round: r.round || idx + 1,
+        date: r.date || '',
+        time: r.time || '',
+        mode: r.mode || 'À confirmer',
+        locationOrLink: r.locationOrLink || '',
+        contacts: r.contacts || '',
+        status: r.status || 'Planifié',
+        notes: r.notes || '',
+      }));
+  }
+  if (job.dateEntretien) {
+    return [
+      {
+        id: 'ent-1',
+        round: 1,
+        date: job.dateEntretien,
+        time: '',
+        mode: 'À confirmer',
+        locationOrLink: '',
+        contacts: job.contact || '',
+        status: todayIso && job.dateEntretien < todayIso ? 'Effectué' : 'Planifié',
+        notes: '',
+      },
+    ];
+  }
+  return [];
+}
+
+export function computePrimaryInterviewDate(rounds: JobInterviewRound[]): string {
+  const nonCancelled = rounds.filter((r) => r.status !== 'Annulé' && Boolean(r.date));
+  if (nonCancelled.length === 0) return '';
+  const planned = nonCancelled.filter((r) => r.status === 'Planifié');
+  if (planned.length > 0) {
+    return planned
+      .map((r) => r.date)
+      .sort((a, b) => a.localeCompare(b))[0];
+  }
+  return nonCancelled
+    .map((r) => r.date)
+    .sort((a, b) => b.localeCompare(a))[0];
+}
+
+export function getNextActiveInterview(
+  job: JobApplicationRecord,
+  todayIso?: string
+): JobInterviewRound | null {
+  const rounds = getEffectiveInterviews(job, todayIso).filter(
+    (r) => r.status === 'Planifié'
+  );
+  if (rounds.length === 0) return null;
+  const sorted = [...rounds].sort((a, b) => {
+    if (a.date && b.date) {
+      const cmp = a.date.localeCompare(b.date);
+      if (cmp !== 0) return cmp;
+    } else if (a.date && !b.date) {
+      return -1;
+    } else if (!a.date && b.date) {
+      return 1;
+    }
+    return a.round - b.round;
+  });
+  return sorted[0];
+}
+
 export function isJobRelanceDone(
   job: JobApplicationRecord,
   todayIso: string
 ): boolean {
-  if (job.dateEntretien) return true;
+  if (
+    job.dateEntretien ||
+    getEffectiveInterviews(job, todayIso).some((r) => r.status !== 'Annulé')
+  ) {
+    return true;
+  }
   if (!job.dateRelance) return false;
   if (job.statut === 'À relancer') return false;
   const label = (job.prochaineEtapeLabel || '').trim();
@@ -259,20 +353,68 @@ export function getEffectiveNextStep(
     };
   }
 
-  // 1. Interview upcoming or today
-  if (job.dateEntretien && job.dateEntretien >= todayIso) {
-    const days = diffDaysIso(todayIso, job.dateEntretien);
+  // 1. Interview upcoming, today, or planned (multi-round support: Tour 1, 2, 3...)
+  const allRounds = getEffectiveInterviews(job, todayIso).filter(
+    (r) => r.status !== 'Annulé'
+  );
+  const activeInterview = getNextActiveInterview(job, todayIso);
+  if (activeInterview) {
+    const modeBadge =
+      activeInterview.mode && activeInterview.mode !== 'À confirmer'
+        ? ` (${activeInterview.mode})`
+        : '';
+    const roundBadge =
+      allRounds.length > 1
+        ? ` ${activeInterview.round}/${allRounds.length}`
+        : activeInterview.round > 1
+        ? ` ${activeInterview.round}`
+        : '';
+    const timePart = activeInterview.time
+      ? ` à ${activeInterview.time}`
+      : ' · heure à préciser';
+    const hasLoc = Boolean(activeInterview.locationOrLink.trim());
+    const locIsUrl = /^https?:\/\//i.test(activeInterview.locationOrLink.trim());
+    const locPart = hasLoc
+      ? locIsUrl
+        ? ' · lien visio OK'
+        : ` · ${activeInterview.locationOrLink.trim()}`
+      : activeInterview.mode === 'Visio'
+      ? ' · lien visio à préciser'
+      : activeInterview.mode === 'Présentiel'
+      ? ' · lieu à préciser'
+      : activeInterview.mode === 'À confirmer'
+      ? ' · lieu/lien à préciser'
+      : '';
+
+    if (activeInterview.date) {
+      const days = diffDaysIso(todayIso, activeInterview.date);
+      const datePart =
+        days === 0
+          ? `Aujourd’hui (${formatFrDate(activeInterview.date)})`
+          : days === 1
+          ? `Demain (${formatFrDate(activeInterview.date)})`
+          : days !== null && days < 0
+          ? `Passé (${formatFrDate(activeInterview.date)}) — à passer en Effectué`
+          : `Le ${formatFrDate(activeInterview.date)} (dans ${days} j)`;
+      return {
+        kind: 'interview',
+        date: activeInterview.date,
+        label: `Entretien${roundBadge} ${job.entreprise}${modeBadge}`,
+        detail: `${datePart}${timePart}${locPart}`,
+        isSuggestedDate: false,
+        daysDiff: days,
+        level: days !== null && days <= 3 ? 'urgent' : 'soon',
+      };
+    }
+
     return {
       kind: 'interview',
-      date: job.dateEntretien,
-      label: `Entretien ${job.entreprise}`,
-      detail:
-        days === 0
-          ? `Aujourd’hui (${formatFrDate(job.dateEntretien)})`
-          : `Le ${formatFrDate(job.dateEntretien)} (dans ${days} j)`,
+      date: '',
+      label: `Entretien${roundBadge} ${job.entreprise}${modeBadge}`,
+      detail: `Date à confirmer${timePart}${locPart}`,
       isSuggestedDate: false,
-      daysDiff: days,
-      level: days !== null && days <= 3 ? 'urgent' : 'soon',
+      daysDiff: null,
+      level: 'soon',
     };
   }
 
@@ -280,6 +422,7 @@ export function getEffectiveNextStep(
   const isSent =
     job.statut === 'Envoyée' ||
     job.statut === 'À relancer' ||
+    job.statut === 'Entretien' ||
     Boolean(job.dateEnvoi);
   if (isSent) {
     if (isJobRelanceDone(job, todayIso)) {
@@ -299,14 +442,16 @@ export function getEffectiveNextStep(
           level: days !== null && days <= 3 ? 'soon' : 'planned',
         };
       }
+      const doneRoundCount = allRounds.filter((r) => r.status === 'Effectué').length;
       return {
         kind: 'custom',
         date: '',
-        label: job.dateEntretien
-          ? job.dateRemerciement
-            ? 'Entretien & merci effectués'
-            : 'Suite entretien · retour / merci'
-          : `Relance effectuée (${formatFrDate(job.dateRelance)})`,
+        label:
+          doneRoundCount > 0 || job.dateEntretien
+            ? job.dateRemerciement
+              ? `Entretien${doneRoundCount > 1 ? `s (${doneRoundCount})` : ''} & merci effectués`
+              : `Entretien ${doneRoundCount > 0 ? doneRoundCount : 1} effectué · retour / Tour ${(doneRoundCount || 1) + 1}`
+            : `Relance effectuée (${formatFrDate(job.dateRelance)})`,
         detail: 'En attente de retour entreprise',
         isSuggestedDate: false,
         daysDiff: null,

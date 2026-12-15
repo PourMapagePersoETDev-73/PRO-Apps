@@ -57,6 +57,7 @@
         "dateEnvoi": { "type": "string", "maxLength": 32 },
         "dateRelance": { "type": "string", "maxLength": 32 },
         "dateEntretien": { "type": "string", "maxLength": 32 },
+        "entretiens": { "type": "array" },
         "dateRemerciement": { "type": "string", "maxLength": 32 },
         "prochaineEtapeDate": { "type": "string", "maxLength": 32 },
         "prochaineEtapeLabel": { "type": "string", "maxLength": 300 },

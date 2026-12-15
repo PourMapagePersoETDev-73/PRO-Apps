@@ -22,6 +22,9 @@ import type {
   Industry40State,
   JobApplicationRecord,
   JobApplicationStatus,
+  JobInterviewMode,
+  JobInterviewRound,
+  JobInterviewStatus,
   LauncherAppItem,
   OpsWorkspaceState,
   PlannerTask,
@@ -158,6 +161,51 @@ export function toFirestoreDocId(rawId: string, prefix = 'item'): string {
   return `${prefix}_${Date.now()}`;
 }
 
+const VALID_INTERVIEW_MODES = new Set<JobInterviewMode>([
+  'Visio',
+  'Téléphone',
+  'Présentiel',
+  'À confirmer',
+]);
+
+const VALID_INTERVIEW_STATUSES = new Set<JobInterviewStatus>([
+  'Planifié',
+  'Effectué',
+  'Annulé',
+]);
+
+function sanitizeInterviewRounds(raw: unknown): JobInterviewRound[] {
+  if (!Array.isArray(raw)) return [];
+  const out: JobInterviewRound[] = [];
+  for (let i = 0; i < raw.length && out.length < 10; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const id = clampStr(r.id, 80).trim() || `ent-${out.length + 1}`;
+    const round = Math.round(clampNum(r.round, 1, 10, out.length + 1));
+    const mode: JobInterviewMode = VALID_INTERVIEW_MODES.has(r.mode as JobInterviewMode)
+      ? (r.mode as JobInterviewMode)
+      : 'À confirmer';
+    const status: JobInterviewStatus = VALID_INTERVIEW_STATUSES.has(
+      r.status as JobInterviewStatus
+    )
+      ? (r.status as JobInterviewStatus)
+      : 'Planifié';
+    out.push({
+      id,
+      round,
+      date: clampStr(r.date, 32),
+      time: clampStr(r.time, 16),
+      mode,
+      locationOrLink: clampStr(r.locationOrLink, 1000),
+      contacts: clampStr(r.contacts, 400),
+      status,
+      notes: clampStr(r.notes, 2000),
+    });
+  }
+  return out;
+}
+
 function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
   const docId = toFirestoreDocId(job.id, 'job');
   const statut: JobApplicationStatus = VALID_JOB_STATUSES.has(job.statut)
@@ -207,6 +255,7 @@ function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
     dateEnvoi: clampStr(job.dateEnvoi, 32),
     dateRelance: clampStr(job.dateRelance, 32),
     dateEntretien: clampStr(job.dateEntretien, 32),
+    entretiens: sanitizeInterviewRounds(job.entretiens),
     dateRemerciement: clampStr(job.dateRemerciement, 32),
     prochaineEtapeDate: clampStr(job.prochaineEtapeDate, 32),
     prochaineEtapeLabel: clampStr(job.prochaineEtapeLabel, 300),
@@ -1090,7 +1139,13 @@ export async function loadOrSeedCloudWorkspace(
   const loadedJobs: JobApplicationRecord[] = jobsSnap.docs.map((d) => {
     const raw = d.data();
     knownIds.jobs.add(d.id);
-    const clean = stripCloudFields(raw) as unknown as JobApplicationRecord;
+    const stripped = stripCloudFields(raw) as unknown as JobApplicationRecord;
+    const clean: JobApplicationRecord = {
+      ...stripped,
+      entretiens: Array.isArray(raw.entretiens)
+        ? sanitizeInterviewRounds(raw.entretiens)
+        : undefined,
+    };
     hashes.jobs.set(d.id, JSON.stringify(sanitizeJobPayload(clean, uid)));
     return clean;
   });
@@ -1244,6 +1299,11 @@ export async function loadOrSeedCloudWorkspace(
         dateParution: cloudJob.dateParution || localMatch.dateParution,
         dateEnvoi: cloudJob.dateEnvoi || localMatch.dateEnvoi,
         dateRelance: cloudJob.dateRelance || localMatch.dateRelance,
+        dateEntretien: cloudJob.dateEntretien || localMatch.dateEntretien,
+        entretiens:
+          cloudJob.entretiens && cloudJob.entretiens.length > 0
+            ? cloudJob.entretiens
+            : localMatch.entretiens,
         lienAnnonce: cloudJob.lienAnnonce || localMatch.lienAnnonce,
         salaire: cloudJob.salaire || localMatch.salaire,
         statut: localMatch.statut === 'Poste pourvu' ? 'Poste pourvu' : cloudJob.statut,

@@ -31,6 +31,7 @@ import {
   addDaysIso,
   clampToRelanceWorkday,
   computeAutoRelanceDate,
+  getEffectiveInterviews,
   getRelanceTimeSlot,
   isJobClosedStatus,
   isJobIgnoredStatus,
@@ -255,11 +256,14 @@ export function UnifiedCalendarView({
           description: `Statut : ${j.statut}`,
         });
       }
+      const effectiveInterviews = getEffectiveInterviews(j, todayIso).filter(
+        (r) => r.status !== 'Annulé'
+      );
       const effectiveRelanceDate = j.dateRelance
         ? j.dateRelance > todayIso
           ? clampToRelanceWorkday(j.dateRelance)
           : j.dateRelance
-        : j.dateEnvoi && !j.dateEntretien
+        : j.dateEnvoi && !j.dateEntretien && effectiveInterviews.length === 0
         ? computeAutoRelanceDate(j.dateEnvoi, 7)
         : '';
       if (effectiveRelanceDate) {
@@ -280,16 +284,37 @@ export function UnifiedCalendarView({
           description: `${slot.shortDay}${slot.slotLabel ? ` ${slot.slotLabel}` : ''} · ${j.poste} · Score ${j.scoreSur10}/10${j.dateEnvoi ? ` · Envoyée le ${j.dateEnvoi}` : ''}`,
         });
       }
-      if (j.dateEntretien) {
+      for (const r of effectiveInterviews) {
+        if (!r.date) continue;
+        const locTrimmed = r.locationOrLink.trim();
+        const isVisioUrl = /^https?:\/\//i.test(locTrimmed);
+        const modeText = r.mode !== 'À confirmer' ? ` · ${r.mode}` : ' · Mode à confirmer';
+        const timeText = r.time ? r.time : 'Heure à préciser';
+        const locText = locTrimmed
+          ? isVisioUrl
+            ? 'Lien visio prêt'
+            : locTrimmed
+          : r.mode === 'Visio'
+          ? 'Lien visio à préciser'
+          : 'Lieu / lien à préciser';
+        const descParts = [
+          `${j.poste}`,
+          `${timeText} · ${locText}`,
+          r.contacts ? `Avec : ${r.contacts}` : '',
+          r.notes || '',
+        ].filter(Boolean);
         merged.push({
-          id: `job-int-${j.id}`,
-          title: `Entretien · ${j.entreprise} (${j.poste})`,
-          date: j.dateEntretien,
+          id: `job-int-${j.id}-${r.id}`,
+          title: `Entretien ${r.round}${effectiveInterviews.length > 1 ? `/${effectiveInterviews.length}` : ''} (${r.mode}) · ${j.entreprise}`,
+          date: r.date,
+          time: r.time || undefined,
           category: 'emploi',
-          done: false,
+          done: r.status === 'Effectué',
+          sourceUrl: isVisioUrl ? locTrimmed : undefined,
           linkedJobId: j.id,
           isSystemSynced: true,
-          priority: 'high',
+          priority: r.status === 'Effectué' ? 'low' : 'high',
+          description: `${modeText.replace(/^ · /, '')} · ${descParts.join(' · ')}`,
         });
       }
       const isStalePreSendStep =

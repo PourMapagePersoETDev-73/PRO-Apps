@@ -30,20 +30,27 @@ import {
   Star,
   Trash2,
   Upload,
+  Users,
+  Video,
   X,
   XCircle,
+  Phone,
 } from 'lucide-react';
 import { ENGINEERING_SITUATIONS } from '../data/cvProfileData';
 import {
   addDaysIso,
   clampToRelanceWorkday,
   computeAutoRelanceDate,
+  computePrimaryInterviewDate,
+  diffDaysIso,
   exportJobsToCsv,
   formatFrDate,
   getCompanyWatchStatus,
+  getEffectiveInterviews,
   getEffectiveNextStep,
   getIsoWeekday,
   getJobFollowUpAlert,
+  getNextActiveInterview,
   getRelanceTimeSlot,
   isJobClosedStatus,
   isJobFilledStatus,
@@ -53,6 +60,8 @@ import {
   isJobSentOrInProgressStatus,
   isJobSnoozedOrIgnoredStatus,
   isJobStandbyStatus,
+  JOB_INTERVIEW_MODE_OPTIONS,
+  JOB_INTERVIEW_STATUS_OPTIONS,
   JOB_STATUS_OPTIONS,
   parseJobsFromCsv,
 } from '../data/jobSearchData';
@@ -64,10 +73,13 @@ import {
 import type {
   JobApplicationRecord,
   JobApplicationStatus,
+  JobInterviewMode,
+  JobInterviewRound,
+  JobInterviewStatus,
   TargetCompanyWatch,
 } from '../types/app';
 
-export type JobTrackerTabId = 'ranking' | 'excel' | 'companies' | 'submit' | 'planning';
+export type JobTrackerTabId = 'ranking' | 'excel' | 'stats' | 'companies' | 'submit' | 'planning';
 type ApplicationBucketFilter = 'all' | 'to_apply' | 'sent' | 'standby';
 type CompanyBucketFilter = 'all' | 'due' | 'favorites';
 
@@ -133,25 +145,48 @@ function getStatusTextClass(status: JobApplicationStatus): string {
   }
 }
 
-function getApplicationPhaseSummary(job: JobApplicationRecord): {
+function getApplicationPhaseSummary(
+  job: JobApplicationRecord,
+  todayIso?: string
+): {
   isSent: boolean;
   label: string;
   subLabel: string;
   toneClass: string;
 } {
+  const effectiveRounds = getEffectiveInterviews(job, todayIso).filter(
+    (r) => r.status !== 'Annulé'
+  );
+  const nextInt = getNextActiveInterview(job, todayIso);
   if (job.statut === 'Offre reçue') {
     return {
       isSent: true,
       label: 'Offre reçue',
-      subLabel: job.dateEntretien ? `Suite entretien ${formatShortDate(job.dateEntretien)}` : 'Proposition en cours',
+      subLabel: job.dateEntretien
+        ? `Suite entretien ${formatShortDate(job.dateEntretien)}`
+        : 'Proposition en cours',
       toneClass: 'text-emerald-700',
     };
   }
-  if (job.statut === 'Entretien' || job.dateEntretien) {
+  if (job.statut === 'Entretien' || effectiveRounds.length > 0 || job.dateEntretien) {
+    const countLabel =
+      effectiveRounds.length > 1 ? `Entretiens (${effectiveRounds.length} tours)` : 'Entretien';
+    const subParts: string[] = [];
+    if (nextInt) {
+      subParts.push(
+        nextInt.date ? `Tour ${nextInt.round} le ${formatShortDate(nextInt.date)}` : `Tour ${nextInt.round} (date à conf.)`
+      );
+      if (nextInt.time) subParts.push(nextInt.time);
+      if (nextInt.mode && nextInt.mode !== 'À confirmer') subParts.push(nextInt.mode);
+    } else if (job.dateEntretien) {
+      subParts.push(`Prévu le ${formatShortDate(job.dateEntretien)}`);
+    } else {
+      subParts.push('Déjà postulé');
+    }
     return {
       isSent: true,
-      label: 'Entretien',
-      subLabel: job.dateEntretien ? `Prévu le ${job.dateEntretien}` : 'Déjà postulé',
+      label: countLabel,
+      subLabel: subParts.join(' · '),
       toneClass: 'text-emerald-700',
     };
   }
@@ -323,34 +358,65 @@ export function JobSearchView({
       });
     const missingParuCount = active.filter((j) => !j.dateParution).length;
     const interviews = active.filter(
-      (j) => j.statut === 'Entretien' || Boolean(j.dateEntretien)
+      (j) =>
+        j.statut === 'Entretien' ||
+        Boolean(j.dateEntretien) ||
+        getEffectiveInterviews(j, todayIso).some((r) => r.status !== 'Annulé')
     ).length;
+    const sentWaiting = active.filter(
+      (j) => j.statut === 'Envoyée' || j.statut === 'À relancer'
+    );
+    const sentRelanceDoneCount = sentWaiting.filter((j) =>
+      isJobRelanceDone(j, todayIso)
+    ).length;
+    const sentRelanceTodoCount = sentWaiting.length - sentRelanceDoneCount;
+    const interviewsEver = jobs.filter(
+      (j) =>
+        Boolean(j.dateEntretien) ||
+        j.statut === 'Entretien' ||
+        j.statut === 'Offre reçue' ||
+        getEffectiveInterviews(j, todayIso).some((r) => r.status !== 'Annulé')
+    );
     const filled = jobs.filter((j) => isJobFilledStatus(j.statut));
     const filledAfterApplyCount = filled.filter((j) => Boolean(j.dateEnvoi)).length;
     const filledBeforeApplyCount = filled.length - filledAfterApplyCount;
     const negative = jobs.filter((j) => isJobNegativeStatus(j.statut));
     const offTopic = jobs.filter((j) => j.statut === 'Hors sujet');
-    const totalSentEverCount = jobs.filter(
+    const totalSentEverList = jobs.filter(
       (j) =>
-        Boolean(j.dateEnvoi) ||
-        isJobSentOrInProgressStatus(j.statut) ||
-        isJobNegativeStatus(j.statut)
-    ).length;
-    const evaluatedSentCount = jobs.filter(
-      (j) =>
+        j.statut !== 'Pas intéressé' &&
+        j.statut !== 'Hors sujet' &&
         (Boolean(j.dateEnvoi) ||
           isJobSentOrInProgressStatus(j.statut) ||
-          isJobNegativeStatus(j.statut)) &&
-        !isJobFilledStatus(j.statut)
-    ).length;
+          isJobNegativeStatus(j.statut))
+    );
+    const evaluatedSentList = totalSentEverList.filter(
+      (j) => !isJobFilledStatus(j.statut)
+    );
+    const totalSentEverCount = totalSentEverList.length;
+    const evaluatedSentCount = evaluatedSentList.length;
     const negativeRatePct =
       evaluatedSentCount > 0 ? Math.round((negative.length / evaluatedSentCount) * 100) : 0;
+    const interviewRatePct =
+      evaluatedSentCount > 0
+        ? Math.round((interviewsEver.length / evaluatedSentCount) * 100)
+        : 0;
+    const pendingRatePct =
+      evaluatedSentCount > 0
+        ? Math.round((sentWaiting.length / evaluatedSentCount) * 100)
+        : 0;
     return {
       total: jobs.length,
       activeCount: active.length,
       toApplyCount: toApply.length,
       topToApply: toApply[0] ?? null,
       sentCount: sent.length,
+      sentWaitingCount: sentWaiting.length,
+      sentRelanceDoneCount,
+      sentRelanceTodoCount,
+      interviewsEverCount: interviewsEver.length,
+      interviewRatePct,
+      pendingRatePct,
       standbyCount: standby.length,
       ignoredCount: ignored.length,
       snoozedOrIgnoredCount: snoozedOrIgnored.length,
@@ -411,15 +477,17 @@ export function JobSearchView({
   // Filtered jobs for Excel tab
   const excelJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const hasExplicitStatusFilter = statusFilter !== 'ALL';
     return [...jobs]
       .filter((j) => {
-        if (bucketFilter === 'standby') {
+        if (hasExplicitStatusFilter) {
+          if (j.statut !== statusFilter) return false;
+        } else if (bucketFilter === 'standby') {
           if (!isJobStandbyStatus(j.statut)) return false;
         } else {
           if (hideClosed && isJobClosedStatus(j.statut)) return false;
           if (hideIgnored && isJobSnoozedOrIgnoredStatus(j.statut)) return false;
         }
-        if (statusFilter !== 'ALL' && j.statut !== statusFilter) return false;
         if (bucketFilter === 'to_apply' && isJobSentOrInProgressStatus(j.statut)) return false;
         if (bucketFilter === 'sent' && !isJobSentOrInProgressStatus(j.statut)) return false;
         if (q) {
@@ -533,10 +601,47 @@ export function JobSearchView({
         : marker;
       updateJob(job.id, {
         statut: 'Poste pourvu',
+        prochaineEtapeDate: job.prochaineEtapeDate || todayIso,
+        prochaineEtapeLabel: 'Poste pourvu',
         notes: nextNotes,
       });
+      if (activeTab === 'ranking' && !hideClosed) {
+        setHideClosed(true);
+      }
       setSavedNotice(
-        `« ${job.entreprise} » classée Poste pourvu / annonce retirée (comptée hors refus profil).`
+        `« ${job.entreprise} » classée Poste pourvu / annonce retirée (retirée de la liste active, comptée hors refus profil).`
+      );
+    }
+  };
+
+  const handleToggleNegativeJob = (job: JobApplicationRecord) => {
+    const currentlyNegative = isJobNegativeStatus(job.statut);
+    if (currentlyNegative) {
+      const restoredStatus: JobApplicationStatus = job.dateEnvoi ? 'Envoyée' : 'À postuler';
+      updateJob(job.id, { statut: restoredStatus });
+      setSavedNotice(`Offre ${job.entreprise} réactivée (${restoredStatus}).`);
+    } else {
+      const dateTag = formatFrDate(todayIso);
+      const marker = `NÉGATIF (retour du ${dateTag} · hors poste pourvu)`;
+      const nextNotes = job.notes?.toUpperCase().includes('NÉGATIF')
+        ? job.notes
+        : job.notes
+        ? `${job.notes} · ${marker}`
+        : marker;
+      updateJob(job.id, {
+        statut: 'NÉGATIF',
+        prochaineEtapeDate:
+          job.prochaineEtapeDate && job.prochaineEtapeDate <= todayIso
+            ? job.prochaineEtapeDate
+            : todayIso,
+        prochaineEtapeLabel: 'Réponse négative',
+        notes: nextNotes,
+      });
+      if (activeTab === 'ranking' && !hideClosed) {
+        setHideClosed(true);
+      }
+      setSavedNotice(
+        `« ${job.entreprise} » classée NÉGATIF (non retenu hors poste pourvu, comptée dans vos stats).`
       );
     }
   };
@@ -629,6 +734,76 @@ export function JobSearchView({
 
   const handleMarkFollowedUpToday = (job: JobApplicationRecord) => {
     handleMarkRelanceDoneOnDate(job, todayIso);
+  };
+
+  const handleCommitInterviews = (
+    job: JobApplicationRecord,
+    rawRounds: JobInterviewRound[]
+  ) => {
+    const normalizedRounds = rawRounds.map((r, idx) => ({
+      ...r,
+      round: idx + 1,
+    }));
+    const primaryDate = computePrimaryInterviewDate(normalizedRounds);
+    const hasActiveRound = normalizedRounds.some((r) => r.status !== 'Annulé');
+    const keepStatus =
+      isJobClosedStatus(job.statut) ||
+      isJobIgnoredStatus(job.statut) ||
+      job.statut === 'Offre reçue';
+    const nextStatut: JobApplicationStatus = keepStatus
+      ? job.statut
+      : hasActiveRound
+      ? 'Entretien'
+      : job.statut === 'Entretien'
+      ? job.dateEnvoi
+        ? 'Envoyée'
+        : 'À postuler'
+      : job.statut;
+    updateJob(job.id, {
+      entretiens: normalizedRounds,
+      dateEntretien: primaryDate,
+      statut: nextStatut,
+    });
+  };
+
+  const handleAddInterviewRound = (
+    job: JobApplicationRecord,
+    defaultDate = ''
+  ) => {
+    const existing = getEffectiveInterviews(job, todayIso);
+    const nextRoundNum = existing.length + 1;
+    const lastRound = existing[existing.length - 1];
+    const newRound: JobInterviewRound = {
+      id: `ent-${nextRoundNum}-${Date.now().toString(36).slice(-4)}`,
+      round: nextRoundNum,
+      date: defaultDate,
+      time: '',
+      mode: lastRound?.mode || 'Visio',
+      locationOrLink: '',
+      contacts: lastRound?.contacts || job.contact || '',
+      status: 'Planifié',
+      notes: '',
+    };
+    handleCommitInterviews(job, [...existing, newRound]);
+  };
+
+  const handleUpdateInterviewRound = (
+    job: JobApplicationRecord,
+    roundId: string,
+    patch: Partial<JobInterviewRound>
+  ) => {
+    const existing = getEffectiveInterviews(job, todayIso);
+    const next = existing.map((r) => (r.id === roundId ? { ...r, ...patch } : r));
+    handleCommitInterviews(job, next);
+  };
+
+  const handleRemoveInterviewRound = (
+    job: JobApplicationRecord,
+    roundId: string
+  ) => {
+    const existing = getEffectiveInterviews(job, todayIso);
+    const next = existing.filter((r) => r.id !== roundId);
+    handleCommitInterviews(job, next);
   };
 
   const handleDownloadCsv = () => {
@@ -1457,6 +1632,11 @@ export function JobSearchView({
               { id: 'ranking' as const, label: 'Classement & Fiche', icon: Award },
               { id: 'excel' as const, label: 'Tableau Excel', icon: FileSpreadsheet },
               {
+                id: 'stats' as const,
+                label: `Statistiques (${stats.totalSentEverCount})`,
+                icon: BarChart3,
+              },
+              {
                 id: 'companies' as const,
                 label:
                   companyStats.dueCount > 0
@@ -1622,39 +1802,47 @@ export function JobSearchView({
         {(activeTab === 'ranking' || activeTab === 'excel' || activeTab === 'planning') && (
           <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-1.5 text-slate-600 font-semibold">
-              <BarChart3 className="w-3.5 h-3.5 text-sky-700 shrink-0" />
-              <span className="text-slate-800 font-bold">Bilan stats :</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('stats')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B192C] hover:bg-slate-800 text-white font-bold cursor-pointer"
+                title="Ouvrir le tableau de bord complet des statistiques et retours"
+              >
+                <BarChart3 className="w-3 h-3 text-sky-300 shrink-0" />
+                <span>Stats détaillées</span>
+              </button>
               <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono tabular-nums">
-                {stats.totalSentEverCount} envoyée(s) au total ({stats.evaluatedSentCount} évaluée(s) hors pourvus)
+                {stats.totalSentEverCount} envoyée(s) ({stats.evaluatedSentCount} évaluées hors pourvus)
+              </span>
+              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold tabular-nums">
+                Entretiens : {stats.interviewsEverCount} ({stats.interviewRatePct}%)
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  setHideClosed(false);
                   setBucketFilter('all');
                   setStatusFilter('Poste pourvu');
                   setActiveTab('excel');
                 }}
-                title="Afficher toutes les annonces retirées / postes déjà pourvus"
+                title="Afficher toutes les annonces retirées / postes déjà pourvus dans le tableau Excel"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold cursor-pointer tabular-nums"
               >
                 <Archive className="w-3 h-3" />
                 <span>
-                  Poste pourvu / retirée : {stats.filledCount}
+                  Poste pourvu : {stats.filledCount}
                   {stats.filledAfterApplyCount > 0
-                    ? ` (dont ${stats.filledAfterApplyCount} après envoi)`
+                    ? ` (${stats.filledAfterApplyCount} après envoi)`
                     : ''}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setHideClosed(false);
                   setBucketFilter('all');
                   setStatusFilter('NÉGATIF');
                   setActiveTab('excel');
                 }}
-                title="Afficher les candidatures non retenues (hors postes déjà pourvus)"
+                title="Afficher les candidatures non retenues (hors postes déjà pourvus) dans le tableau Excel"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-bold cursor-pointer tabular-nums"
               >
                 <XCircle className="w-3 h-3" />
@@ -1666,12 +1854,11 @@ export function JobSearchView({
               <button
                 type="button"
                 onClick={() => {
-                  setHideIgnored(false);
                   setBucketFilter('all');
                   setStatusFilter('Pas intéressé');
                   setActiveTab('excel');
                 }}
-                title="Afficher les offres écartées manuellement"
+                title="Afficher les offres écartées manuellement dans le tableau Excel"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-semibold cursor-pointer tabular-nums"
               >
                 Pas intéressé : {stats.ignoredCount}
@@ -1680,7 +1867,6 @@ export function JobSearchView({
                 <button
                   type="button"
                   onClick={() => {
-                    setHideClosed(false);
                     setBucketFilter('all');
                     setStatusFilter('Hors sujet');
                     setActiveTab('excel');
@@ -1767,7 +1953,7 @@ export function JobSearchView({
                 const rankNum = idx + 1;
                 const isSelected = selectedJob?.id === job.id;
                 const nextStep = getEffectiveNextStep(job, todayIso);
-                const phase = getApplicationPhaseSummary(job);
+                const phase = getApplicationPhaseSummary(job, todayIso);
                 const isIgnored = isJobIgnoredStatus(job.statut);
                 const isStandby = isJobStandbyStatus(job.statut);
                 const isFilled = isJobFilledStatus(job.statut);
@@ -1781,11 +1967,17 @@ export function JobSearchView({
                   ? computeAutoRelanceDate(job.dateEnvoi, 7)
                   : '';
 
+                const effectiveInterviews = getEffectiveInterviews(job, todayIso).filter(
+                  (r) => r.status !== 'Annulé'
+                );
+                const nextActiveInt = getNextActiveInterview(job, todayIso);
                 const relanceDone = isJobRelanceDone(job, todayIso);
                 const paruDone = Boolean(paruDate) && paruDate <= todayIso;
                 const envoiDone = Boolean(job.dateEnvoi) && job.dateEnvoi <= todayIso;
                 const entretienDone =
-                  Boolean(job.dateEntretien) && job.dateEntretien <= todayIso;
+                  effectiveInterviews.length > 0 &&
+                  !nextActiveInt &&
+                  effectiveInterviews.some((r) => r.status === 'Effectué');
                 const merciDone =
                   Boolean(job.dateRemerciement) && job.dateRemerciement <= todayIso;
 
@@ -1796,9 +1988,16 @@ export function JobSearchView({
                     (nextStep?.kind === 'relance' && nextStep?.level === 'urgent') ||
                     effectiveRelance <= todayIso);
 
+                const primaryIntDate =
+                  nextActiveInt?.date ||
+                  job.dateEntretien ||
+                  effectiveInterviews[effectiveInterviews.length - 1]?.date ||
+                  '';
+
                 const milestones: Array<{
                   key: string;
                   date: string;
+                  customText?: string;
                   state: 'done' | 'planned' | 'alert' | 'empty';
                   auto: boolean;
                   missing: boolean;
@@ -1829,13 +2028,29 @@ export function JobSearchView({
                     missing: false,
                   },
                   {
-                    key: 'Entretien',
-                    date: job.dateEntretien,
-                    state: !job.dateEntretien
-                      ? 'empty'
-                      : entretienDone
-                      ? 'done'
-                      : 'planned',
+                    key:
+                      effectiveInterviews.length > 1
+                        ? `Entretien (${effectiveInterviews.length})`
+                        : 'Entretien',
+                    date: primaryIntDate,
+                    customText:
+                      effectiveInterviews.length === 0
+                        ? undefined
+                        : nextActiveInt
+                        ? `${nextActiveInt.date ? formatShortDate(nextActiveInt.date) : 'Date ?'}${
+                            nextActiveInt.mode !== 'À confirmer'
+                              ? ` · ${nextActiveInt.mode}`
+                              : ''
+                          }`
+                        : primaryIntDate
+                        ? formatShortDate(primaryIntDate)
+                        : `${effectiveInterviews.length} tour(s)`,
+                    state:
+                      effectiveInterviews.length === 0 && !job.dateEntretien
+                        ? 'empty'
+                        : entretienDone
+                        ? 'done'
+                        : 'planned',
                     auto: false,
                     missing: false,
                   },
@@ -2045,7 +2260,7 @@ export function JobSearchView({
                           {/* Case Poste pourvu / annonce retirée */}
                           <label
                             onClick={(e) => e.stopPropagation()}
-                            title="Cocher si l’annonce a été retirée ou le poste pourvu avant relance/réponse (compté à part des refus profil)"
+                            title="Cocher si l’annonce a été retirée ou le poste pourvu (retiré de la liste active, compté à part des refus profil)"
                             className={`inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer select-none ${
                               isFilled ? 'text-amber-800' : 'text-slate-600 hover:text-amber-800'
                             }`}
@@ -2057,6 +2272,25 @@ export function JobSearchView({
                               className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
                             />
                             Poste pourvu
+                          </label>
+
+                          {/* Case Non retenu (NÉGATIF réel, hors poste pourvu) */}
+                          <label
+                            onClick={(e) => e.stopPropagation()}
+                            title="Cocher en cas de refus réel de l’entreprise (pas pris, hors poste déjà pourvu)"
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer select-none ${
+                              isJobNegativeStatus(job.statut)
+                                ? 'text-rose-800'
+                                : 'text-slate-600 hover:text-rose-700'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isJobNegativeStatus(job.statut)}
+                              onChange={() => handleToggleNegativeJob(job)}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                            />
+                            Non retenu
                           </label>
                         </div>
 
@@ -2130,7 +2364,9 @@ export function JobSearchView({
                                     : 'text-slate-400'
                                 }`}
                               >
-                                {filled
+                                {m.customText
+                                  ? m.customText
+                                  : filled
                                   ? `${
                                       m.key === 'Relance'
                                         ? `${getRelanceTimeSlot(m.date).shortDay} ${formatShortDate(m.date)}`
@@ -2267,7 +2503,7 @@ export function JobSearchView({
                           ? 'bg-amber-600 text-white border-amber-600'
                           : 'border-slate-300 hover:bg-amber-50 text-slate-700 hover:text-amber-900'
                       }`}
-                      title="Annonce retirée ou poste déjà pourvu avant relance/réponse (compté à part des refus profil)"
+                      title="Annonce retirée ou poste déjà pourvu (retiré de la liste active, compté à part des refus profil)"
                     >
                       <input
                         type="checkbox"
@@ -2276,6 +2512,23 @@ export function JobSearchView({
                         className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
                       />
                       <span>Poste pourvu / retirée</span>
+                    </label>
+
+                    <label
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold border rounded-lg cursor-pointer whitespace-nowrap select-none ${
+                        isJobNegativeStatus(selectedJob.statut)
+                          ? 'bg-rose-700 text-white border-rose-700'
+                          : 'border-slate-300 hover:bg-rose-50 text-slate-700 hover:text-rose-900'
+                      }`}
+                      title="Retour négatif : candidature non retenue (hors poste déjà pourvu)"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isJobNegativeStatus(selectedJob.statut)}
+                        onChange={() => handleToggleNegativeJob(selectedJob)}
+                        className="w-3.5 h-3.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                      />
+                      <span>Non retenu (Négatif)</span>
                     </label>
 
                     <button
@@ -2938,47 +3191,258 @@ export function JobSearchView({
                       </div>
                     </div>
 
-                    {/* 3. Entretien */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-slate-100">
-                      <span className="font-bold text-slate-700 w-28 shrink-0">
-                        3. Entretien
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-1 justify-end">
-                        <input
-                          type="date"
-                          value={selectedJob.dateEntretien}
-                          onChange={(e) =>
-                            updateJob(selectedJob.id, {
-                              dateEntretien: e.target.value,
-                              statut: e.target.value ? 'Entretien' : selectedJob.statut,
-                            })
-                          }
-                          className="px-2 py-1 font-mono border border-slate-300 rounded-md bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateJob(selectedJob.id, {
-                              dateEntretien: todayIso,
-                              statut: 'Entretien',
-                            })
-                          }
-                          className="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-700 rounded cursor-pointer"
-                        >
-                          Auj.
-                        </button>
-                        {selectedJob.dateEntretien && (
-                          <button
-                            type="button"
-                            onClick={() => updateJob(selectedJob.id, { dateEntretien: '' })}
-                            title="Effacer la date d’entretien"
-                            className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                    {/* 3. Entretiens (multi-tours : 1, 2, 3...) */}
+                    {(() => {
+                      const rounds = getEffectiveInterviews(selectedJob, todayIso);
+                      return (
+                        <div className="py-2 border-t border-slate-100 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-700">
+                                3. Entretiens
+                              </span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                {rounds.length === 0
+                                  ? 'Aucun tour'
+                                  : `${rounds.length} tour${rounds.length > 1 ? 's' : ''}`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddInterviewRound(
+                                  selectedJob,
+                                  rounds.length === 0 ? '' : ''
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              {rounds.length === 0
+                                ? 'Planifier entretien 1'
+                                : `Ajouter entretien ${rounds.length + 1}`}
+                            </button>
+                          </div>
+
+                          {rounds.length === 0 ? (
+                            <div className="text-[11px] text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-3 py-2">
+                              Suivez ici vos 1, 2 ou 3 tours d’entretien (Visio, Téléphone ou Présentiel), même si l’heure ou le lien ne sont pas encore confirmés.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {rounds.map((r) => {
+                                const locTrimmed = r.locationOrLink.trim();
+                                const isUrl = /^https?:\/\//i.test(locTrimmed);
+                                const isMissingDetails =
+                                  r.status === 'Planifié' &&
+                                  (!r.time || !locTrimmed || !r.date);
+                                return (
+                                  <div
+                                    key={r.id}
+                                    className={`rounded-lg border p-2.5 space-y-2 ${
+                                      r.status === 'Annulé'
+                                        ? 'bg-slate-100/80 border-slate-200 opacity-65'
+                                        : r.status === 'Effectué'
+                                        ? 'bg-emerald-50/50 border-emerald-200'
+                                        : 'bg-sky-50/50 border-sky-200'
+                                    }`}
+                                  >
+                                    {/* Row 1: Tour + Mode + Statut + Delete */}
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-900 text-white">
+                                          {r.mode === 'Visio' ? (
+                                            <Video className="w-3 h-3" />
+                                          ) : r.mode === 'Téléphone' ? (
+                                            <Phone className="w-3 h-3" />
+                                          ) : (
+                                            <MapPin className="w-3 h-3" />
+                                          )}
+                                          Tour {r.round}
+                                        </span>
+                                        <select
+                                          value={r.mode}
+                                          onChange={(e) =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              mode: e.target.value as JobInterviewMode,
+                                            })
+                                          }
+                                          className="px-2 py-1 text-[11px] font-bold border border-slate-300 rounded bg-white text-slate-800"
+                                        >
+                                          {JOB_INTERVIEW_MODE_OPTIONS.map((m) => (
+                                            <option key={m} value={m}>
+                                              {m}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <select
+                                          value={r.status}
+                                          onChange={(e) =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              status: e.target.value as JobInterviewStatus,
+                                            })
+                                          }
+                                          className={`px-2 py-1 text-[11px] font-bold border rounded ${
+                                            r.status === 'Effectué'
+                                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                              : r.status === 'Annulé'
+                                              ? 'bg-slate-100 border-slate-300 text-slate-600'
+                                              : 'bg-white border-sky-300 text-sky-900'
+                                          }`}
+                                        >
+                                          {JOB_INTERVIEW_STATUS_OPTIONS.map((s) => (
+                                            <option key={s} value={s}>
+                                              {s}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleRemoveInterviewRound(selectedJob, r.id)
+                                        }
+                                        title={`Supprimer l’entretien ${r.round}`}
+                                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+
+                                    {/* Row 2: Date + Heure (facultative) */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                      <div className="flex items-center gap-1">
+                                        <input
+                                          type="date"
+                                          value={r.date}
+                                          onChange={(e) =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              date: e.target.value,
+                                            })
+                                          }
+                                          className="flex-1 min-w-0 px-2 py-1 font-mono text-xs border border-slate-300 rounded-md bg-white"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              date: todayIso,
+                                            })
+                                          }
+                                          className="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-700 rounded cursor-pointer shrink-0"
+                                        >
+                                          Auj.
+                                        </button>
+                                      </div>
+                                      <div className="flex items-center gap-1.5">
+                                        <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        <input
+                                          type="time"
+                                          value={r.time}
+                                          onChange={(e) =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              time: e.target.value,
+                                            })
+                                          }
+                                          title="Heure (laisser vide si pas encore fixée)"
+                                          className="flex-1 min-w-0 px-2 py-1 font-mono text-xs border border-slate-300 rounded-md bg-white"
+                                        />
+                                        {!r.time && (
+                                          <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shrink-0">
+                                            Heure ?
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Row 3: Lieu ou lien visio */}
+                                    <div className="flex items-center gap-1.5">
+                                      <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                      <input
+                                        type="text"
+                                        value={r.locationOrLink}
+                                        onChange={(e) =>
+                                          handleUpdateInterviewRound(selectedJob, r.id, {
+                                            locationOrLink: e.target.value,
+                                          })
+                                        }
+                                        placeholder={
+                                          r.mode === 'Visio'
+                                            ? 'Lien Visio (Teams / Meet / Zoom) — laisser vide si à recevoir'
+                                            : r.mode === 'Téléphone'
+                                            ? 'N° téléphone ou qui appelle (laisser vide si à confirmer)'
+                                            : 'Lieu / adresse / salle — laisser vide si à préciser'
+                                        }
+                                        className="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-300 rounded-md bg-white"
+                                      />
+                                      {isUrl && (
+                                        <a
+                                          href={sanitizeExternalUrl(locTrimmed)}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold bg-sky-600 hover:bg-sky-500 text-white rounded shrink-0"
+                                        >
+                                          <ExternalLink className="w-3 h-3" />
+                                          Rejoindre
+                                        </a>
+                                      )}
+                                    </div>
+
+                                    {/* Row 4: Interlocuteurs & Notes */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        <input
+                                          type="text"
+                                          value={r.contacts}
+                                          onChange={(e) =>
+                                            handleUpdateInterviewRound(selectedJob, r.id, {
+                                              contacts: e.target.value,
+                                            })
+                                          }
+                                          placeholder="Interlocuteurs (RH, Directeur...)"
+                                          className="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-300 rounded-md bg-white"
+                                        />
+                                      </div>
+                                      <input
+                                        type="text"
+                                        value={r.notes}
+                                        onChange={(e) =>
+                                          handleUpdateInterviewRound(selectedJob, r.id, {
+                                            notes: e.target.value,
+                                          })
+                                        }
+                                        placeholder="Notes préparation / compte-rendu tour..."
+                                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded-md bg-white"
+                                      />
+                                    </div>
+
+                                    {isMissingDetails && (
+                                      <div className="text-[10px] font-medium text-amber-800 flex items-center gap-1">
+                                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                                        Infos en attente :{' '}
+                                        {[
+                                          !r.date ? 'date' : '',
+                                          !r.time ? 'heure' : '',
+                                          !locTrimmed
+                                            ? r.mode === 'Visio'
+                                              ? 'lien visio'
+                                              : 'lieu / contact'
+                                            : '',
+                                        ]
+                                          .filter(Boolean)
+                                          .join(', ')}{' '}
+                                        à compléter dès réception.
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* 4. Remerciement */}
                     <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-slate-100">
@@ -3594,15 +4058,32 @@ export function JobSearchView({
                           <input
                             type="date"
                             value={job.dateEntretien}
-                            onChange={(e) =>
-                              updateJob(job.id, { dateEntretien: e.target.value })
-                            }
+                            onChange={(e) => {
+                              const nextDate = e.target.value;
+                              const existing = getEffectiveInterviews(job, todayIso);
+                              if (existing.length === 0 && nextDate) {
+                                handleAddInterviewRound(job, nextDate);
+                              } else if (existing.length > 0) {
+                                const target = getNextActiveInterview(job, todayIso) || existing[0];
+                                handleUpdateInterviewRound(job, target.id, { date: nextDate });
+                              } else {
+                                updateJob(job.id, { dateEntretien: nextDate });
+                              }
+                            }}
                             className="px-1.5 py-1 text-xs font-mono border border-slate-200 rounded bg-white"
                           />
                           {job.dateEntretien && (
                             <button
                               type="button"
-                              onClick={() => updateJob(job.id, { dateEntretien: '' })}
+                              onClick={() => {
+                                const existing = getEffectiveInterviews(job, todayIso);
+                                if (existing.length > 0) {
+                                  const target = getNextActiveInterview(job, todayIso) || existing[0];
+                                  handleUpdateInterviewRound(job, target.id, { date: '' });
+                                } else {
+                                  updateJob(job.id, { dateEntretien: '' });
+                                }
+                              }}
                               title="Effacer"
                               className="p-0.5 text-slate-400 hover:text-red-600 cursor-pointer"
                             >
@@ -4104,7 +4585,18 @@ export function JobSearchView({
 
           <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
             {planningRows.map(({ job, alert }) => {
-              const phase = getApplicationPhaseSummary(job);
+              const phase = getApplicationPhaseSummary(job, todayIso);
+              const rounds = getEffectiveInterviews(job, todayIso).filter(
+                (r) => r.status !== 'Annulé'
+              );
+              const nextRound = getNextActiveInterview(job, todayIso);
+              const entSummary = nextRound
+                ? `T${nextRound.round} (${nextRound.mode}) ${nextRound.date || 'Date ?'}${
+                    nextRound.time ? ` ${nextRound.time}` : ' (heure ?)'
+                  }`
+                : rounds.length > 0
+                ? `${rounds.length} tour(s) (${rounds[rounds.length - 1].date || '—'})`
+                : job.dateEntretien || '—';
               return (
                 <div
                   key={job.id}
@@ -4141,7 +4633,7 @@ export function JobSearchView({
                         2. Relance : <strong>{job.dateRelance || '—'}</strong>
                       </span>
                       <span className="font-mono tabular-nums">
-                        3. Entretien : <strong>{job.dateEntretien || '—'}</strong>
+                        3. Entretien : <strong>{entSummary}</strong>
                       </span>
                       <span className="font-mono tabular-nums">
                         4. Merci : <strong>{job.dateRemerciement || '—'}</strong>
@@ -4695,6 +5187,389 @@ export function JobSearchView({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB: STATISTIQUES & SUIVI DES RETOURS */}
+      {activeTab === 'stats' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-950 flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-sky-700" />
+                  Statistiques des candidatures & retours (hors postes pourvus)
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Distinction claire entre les <strong>refus réels (NÉGATIF)</strong>, les{' '}
+                  <strong>postes déjà pourvus / annonces retirées</strong>, les{' '}
+                  <strong>relances en cours</strong> et les <strong>entretiens</strong>.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('ranking')}
+                  className="px-3 py-1.5 text-xs font-bold border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer"
+                >
+                  Retour Classement
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setActiveTab('excel');
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold bg-[#0B192C] hover:bg-slate-800 text-white rounded-lg cursor-pointer"
+                >
+                  Ouvrir Tableau Excel
+                </button>
+              </div>
+            </div>
+
+            {/* 5 KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-slate-600">
+                  Total envoyées
+                </div>
+                <div className="text-2xl font-extrabold text-slate-950 tabular-nums mt-1">
+                  {stats.totalSentEverCount}
+                </div>
+                <p className="text-[11px] text-slate-600 mt-1">
+                  dont <strong>{stats.evaluatedSentCount}</strong> évaluée(s) hors pourvus
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-sky-800">
+                  En attente / Relances
+                </div>
+                <div className="text-2xl font-extrabold text-sky-950 tabular-nums mt-1">
+                  {stats.sentWaitingCount}
+                  <span className="text-xs font-bold text-sky-700 ml-1.5">
+                    ({stats.pendingRatePct}%)
+                  </span>
+                </div>
+                <p className="text-[11px] text-sky-900 mt-1">
+                  {stats.sentRelanceDoneCount} relancée(s) ·{' '}
+                  <strong>{stats.sentRelanceTodoCount} à relancer</strong>
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800">
+                  Entretiens & Offres
+                </div>
+                <div className="text-2xl font-extrabold text-emerald-950 tabular-nums mt-1">
+                  {stats.interviewsEverCount}
+                  <span className="text-xs font-bold text-emerald-700 ml-1.5">
+                    ({stats.interviewRatePct}%)
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-900 mt-1">
+                  {stats.interviews} actif(s) en cours
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-rose-800">
+                  Non retenues (Négatif)
+                </div>
+                <div className="text-2xl font-extrabold text-rose-950 tabular-nums mt-1">
+                  {stats.negativeCount}
+                  <span className="text-xs font-bold text-rose-700 ml-1.5">
+                    ({stats.negativeRatePct}% réel)
+                  </span>
+                </div>
+                <p className="text-[11px] text-rose-900 mt-1">
+                  Refus profil · hors postes déjà pourvus
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">
+                  Postes pourvus / retirées
+                </div>
+                <div className="text-2xl font-extrabold text-amber-950 tabular-nums mt-1">
+                  {stats.filledCount}
+                </div>
+                <p className="text-[11px] text-amber-900 mt-1">
+                  {stats.filledAfterApplyCount} après envoi · {stats.filledBeforeApplyCount} avant
+                </p>
+              </div>
+            </div>
+
+            {/* Entonnoir visuel sur les candidatures envoyées */}
+            {stats.totalSentEverCount > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
+                  <span>Répartition des {stats.totalSentEverCount} candidatures envoyées</span>
+                  <span className="text-[11px] font-normal text-slate-500">
+                    Base réelle d’évaluation : {stats.evaluatedSentCount} candidature(s) (hors {stats.filledAfterApplyCount} poste(s) pourvu(s) après envoi)
+                  </span>
+                </div>
+                <div className="h-3 w-full rounded-full overflow-hidden bg-slate-100 flex">
+                  {stats.interviewsEverCount > 0 && (
+                    <div
+                      className="bg-emerald-600 h-full"
+                      style={{
+                        width: `${(stats.interviewsEverCount / stats.totalSentEverCount) * 100}%`,
+                      }}
+                      title={`Entretiens / Offres : ${stats.interviewsEverCount}`}
+                    />
+                  )}
+                  {stats.sentWaitingCount > 0 && (
+                    <div
+                      className="bg-sky-500 h-full"
+                      style={{
+                        width: `${(stats.sentWaitingCount / stats.totalSentEverCount) * 100}%`,
+                      }}
+                      title={`En attente / Relances : ${stats.sentWaitingCount}`}
+                    />
+                  )}
+                  {stats.negativeCount > 0 && (
+                    <div
+                      className="bg-rose-500 h-full"
+                      style={{
+                        width: `${(stats.negativeCount / stats.totalSentEverCount) * 100}%`,
+                      }}
+                      title={`Non retenues (Négatif réel) : ${stats.negativeCount}`}
+                    />
+                  )}
+                  {stats.filledAfterApplyCount > 0 && (
+                    <div
+                      className="bg-amber-500 h-full"
+                      style={{
+                        width: `${(stats.filledAfterApplyCount / stats.totalSentEverCount) * 100}%`,
+                      }}
+                      title={`Postes pourvus après envoi : ${stats.filledAfterApplyCount}`}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />
+                    Entretiens / Offres ({stats.interviewsEverCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-sky-500" />
+                    En attente / Relances ({stats.sentWaitingCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
+                    Non retenues hors pourvus ({stats.negativeCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
+                    Postes pourvus après envoi ({stats.filledAfterApplyCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-slate-500">
+                    · À postuler : {stats.toApplyCount} · Standby : {stats.standbyCount} · Pas intéressé : {stats.ignoredCount}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Répartition par tranche de score & Historique des retours */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                Performance par tranche de score /10
+              </h3>
+              <div className="space-y-2.5 text-xs">
+                {[
+                  {
+                    label: 'Top cibles (≥ 8,5 /10)',
+                    items: jobs.filter((j) => j.scoreSur10 >= 8.5),
+                    tone: 'border-emerald-200 bg-emerald-50/40',
+                  },
+                  {
+                    label: 'Bonnes cibles (7,0 – 8,4 /10)',
+                    items: jobs.filter((j) => j.scoreSur10 >= 7 && j.scoreSur10 < 8.5),
+                    tone: 'border-sky-200 bg-sky-50/40',
+                  },
+                  {
+                    label: 'Secondaires / Historique (< 7,0 /10)',
+                    items: jobs.filter((j) => j.scoreSur10 < 7),
+                    tone: 'border-slate-200 bg-slate-50',
+                  },
+                ].map((tier) => {
+                  const sentInTier = tier.items.filter(
+                    (j) =>
+                      j.statut !== 'Pas intéressé' &&
+                      j.statut !== 'Hors sujet' &&
+                      (Boolean(j.dateEnvoi) ||
+                        isJobSentOrInProgressStatus(j.statut) ||
+                        isJobNegativeStatus(j.statut))
+                  );
+                  const intInTier = tier.items.filter(
+                    (j) =>
+                      Boolean(j.dateEntretien) ||
+                      j.statut === 'Entretien' ||
+                      j.statut === 'Offre reçue' ||
+                      getEffectiveInterviews(j, todayIso).some((r) => r.status !== 'Annulé')
+                  );
+                  const negInTier = tier.items.filter((j) => isJobNegativeStatus(j.statut));
+                  const fillInTier = tier.items.filter((j) => isJobFilledStatus(j.statut));
+                  return (
+                    <div
+                      key={tier.label}
+                      className={`rounded-lg border p-3 space-y-1.5 ${tier.tone}`}
+                    >
+                      <div className="flex items-center justify-between font-bold text-slate-900">
+                        <span>{tier.label}</span>
+                        <span className="font-mono tabular-nums text-slate-600">
+                          {tier.items.length} offre(s)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-700 tabular-nums">
+                        <span>Envoyées : {sentInTier.length}</span>
+                        <span className="text-emerald-800">Entretiens : {intInTier.length}</span>
+                        <span className="text-rose-800">Négatifs : {negInTier.length}</span>
+                        <span className="text-amber-800">Pourvus : {fillInTier.length}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                    Journal des retours & clôtures (Négatif réel vs Poste pourvu vs Entretien)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Corrigez directement le classement d’une offre (ex. Mecalac) sans l’effacer ni passer par « Pas intéressé ».
+                  </p>
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+                {jobs
+                  .filter(
+                    (j) =>
+                      isJobNegativeStatus(j.statut) ||
+                      isJobFilledStatus(j.statut) ||
+                      j.statut === 'Entretien' ||
+                      j.statut === 'Offre reçue' ||
+                      Boolean(j.dateEntretien) ||
+                      getEffectiveInterviews(j, todayIso).some((r) => r.status !== 'Annulé') ||
+                      (isJobIgnoredStatus(j.statut) && Boolean(j.dateEnvoi))
+                  )
+                  .sort((a, b) => {
+                    const da = a.prochaineEtapeDate || a.dateEntretien || a.dateEnvoi || '';
+                    const db = b.prochaineEtapeDate || b.dateEntretien || b.dateEnvoi || '';
+                    return db.localeCompare(da);
+                  })
+                  .map((job) => {
+                    const returnDate =
+                      job.dateEntretien || job.prochaineEtapeDate || '';
+                    const delayDays =
+                      job.dateEnvoi && returnDate
+                        ? diffDaysIso(job.dateEnvoi, returnDate)
+                        : null;
+                    return (
+                      <div
+                        key={job.id}
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`text-[11px] font-extrabold px-2 py-0.5 rounded border ${getStatusTextClass(
+                                job.statut
+                              )}`}
+                            >
+                              {job.statut}
+                            </span>
+                            <span className="text-sm font-extrabold text-slate-950 truncate">
+                              {job.entreprise} — {job.poste}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 font-mono tabular-nums">
+                            <span>
+                              Envoi : <strong>{job.dateEnvoi ? formatFrDate(job.dateEnvoi) : 'Non envoyée'}</strong>
+                            </span>
+                            {returnDate && (
+                              <span>
+                                Retour : <strong>{formatFrDate(returnDate)}</strong>
+                              </span>
+                            )}
+                            {delayDays !== null && delayDays >= 0 && (
+                              <span className="text-slate-700 font-sans font-semibold">
+                                ({delayDays} j après envoi)
+                              </span>
+                            )}
+                          </div>
+                          {job.notes && (
+                            <p className="text-[11px] text-slate-600 line-clamp-2">{job.notes}</p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isJobNegativeStatus(job.statut)) {
+                                handleToggleNegativeJob(job);
+                              }
+                            }}
+                            className={`px-2 py-1 text-[11px] font-bold rounded border cursor-pointer ${
+                              isJobNegativeStatus(job.statut)
+                                ? 'bg-rose-700 text-white border-rose-700'
+                                : 'bg-white hover:bg-rose-50 text-rose-800 border-rose-200'
+                            }`}
+                          >
+                            Négatif réel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isJobFilledStatus(job.statut)) {
+                                handleToggleFilledJob(job);
+                              }
+                            }}
+                            className={`px-2 py-1 text-[11px] font-bold rounded border cursor-pointer ${
+                              isJobFilledStatus(job.statut)
+                                ? 'bg-amber-600 text-white border-amber-600'
+                                : 'bg-white hover:bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            Poste pourvu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateJob(job.id, {
+                                statut: job.dateEnvoi ? 'Envoyée' : 'À postuler',
+                              });
+                              setSavedNotice(`Offre ${job.entreprise} réactivée.`);
+                            }}
+                            className="px-2 py-1 text-[11px] font-bold rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                          >
+                            Réactiver
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedJobId(job.id);
+                              setHideClosed(false);
+                              setActiveTab('ranking');
+                            }}
+                            className="px-2 py-1 text-[11px] font-bold rounded border border-slate-200 bg-white hover:bg-sky-50 text-sky-700 cursor-pointer"
+                          >
+                            Fiche
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

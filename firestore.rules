@@ -80,9 +80,29 @@ service cloud.firestore {
       return isStrLen(s, 1, 40);
     }
 
+    function isValidInterviewRound(r) {
+      return r is map
+        && r.keys().hasAll(['id', 'round', 'date', 'time', 'mode', 'locationOrLink', 'contacts', 'status', 'notes'])
+        && r.keys().hasOnly(['id', 'round', 'date', 'time', 'mode', 'locationOrLink', 'contacts', 'status', 'notes'])
+        && isStrLen(r.id, 1, 80)
+        && r.round is number && r.round >= 1 && r.round <= 10
+        && isMaxStr(r.date, 32)
+        && isMaxStr(r.time, 16)
+        && r.mode in ['Visio', 'Téléphone', 'Présentiel', 'À confirmer']
+        && isMaxStr(r.locationOrLink, 1000)
+        && isMaxStr(r.contacts, 400)
+        && r.status in ['Planifié', 'Effectué', 'Annulé']
+        && isMaxStr(r.notes, 2000);
+    }
+
+    function isValidInterviewRounds(arr) {
+      return arr is list && arr.size() <= 10 && (
+        arr.size() == 0 || isValidInterviewRound(arr[0])
+      );
+    }
+
     function isValidJobApplication(data, docId) {
-      return data.size() == 40
-        && data.keys().hasOnly([
+      return data.keys().hasAll([
           'id', 'ownerId', 'excelOrder', 'scoreSur10', 'compatibilitePct',
           'dateAjout', 'dateParution', 'dateRappelStandby', 'entreprise', 'adresse',
           'descriptionRapide', 'distanceTemps', 'poste', 'descriptionPoste',
@@ -93,6 +113,18 @@ service cloud.firestore {
           'breakdown', 'matchingSkills', 'matchedSituationIds', 'gaps',
           'pitchConseille', 'source', 'createdAt', 'updatedAt'
         ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'excelOrder', 'scoreSur10', 'compatibilitePct',
+          'dateAjout', 'dateParution', 'dateRappelStandby', 'entreprise', 'adresse',
+          'descriptionRapide', 'distanceTemps', 'poste', 'descriptionPoste',
+          'tailleEntreprise', 'profilRequis', 'deplacements', 'autreInfo',
+          'refAnnonce', 'lienAnnonce', 'contrat', 'salaire', 'experienceRequise',
+          'contact', 'dateEnvoi', 'dateRelance', 'dateEntretien', 'entretiens',
+          'dateRemerciement', 'prochaineEtapeDate', 'prochaineEtapeLabel', 'notes',
+          'statut', 'breakdown', 'matchingSkills', 'matchedSituationIds', 'gaps',
+          'pitchConseille', 'source', 'createdAt', 'updatedAt'
+        ])
+        && (!('entretiens' in data) || isValidInterviewRounds(data.entretiens))
         && data.id == docId
         && data.ownerId == request.auth.uid
         && data.excelOrder is number && data.excelOrder >= 0 && data.excelOrder <= 100000
