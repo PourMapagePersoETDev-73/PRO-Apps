@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0F172A" />
+  <rect x="44" y="44" width="424" height="424" rx="80" stroke="#1E293B" stroke-width="4" />
+  <!-- Hot-runner manifold bar -->
+  <rect x="128" y="136" width="256" height="44" rx="10" fill="#38BDF8" />
+  <!-- Nozzle shafts -->
+  <rect x="164" y="180" width="44" height="128" rx="6" fill="#E2E8F0" />
+  <rect x="304" y="180" width="44" height="128" rx="6" fill="#E2E8F0" />
+  <!-- Heater coils -->
+  <rect x="156" y="206" width="60" height="14" rx="5" fill="#F97316" />
+  <rect x="156" y="236" width="60" height="14" rx="5" fill="#F97316" />
+  <rect x="156" y="266" width="60" height="14" rx="5" fill="#F97316" />
+  <rect x="296" y="206" width="60" height="14" rx="5" fill="#F97316" />
+  <rect x="296" y="236" width="60" height="14" rx="5" fill="#F97316" />
+  <rect x="296" y="266" width="60" height="14" rx="5" fill="#F97316" />
+  <!-- Conical nozzle tips -->
+  <path d="M168 308H204L186 356L168 308Z" fill="#FB923C" />
+  <path d="M308 308H344L326 356L308 308Z" fill="#FB923C" />
+  <!-- Center R mark -->
+  <text x="256" y="408" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="52" letter-spacing="4" fill="#F8FAFC">HotRunner</text>
+</svg>

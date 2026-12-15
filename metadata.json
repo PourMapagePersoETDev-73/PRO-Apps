@@ -1,0 +1,6 @@
+{
+  "name": "HotRunner Apps",
+  "description": "Suite d'ingénierie plasturgie HotRunner V1.3 : Conception & 3D, Calculs RDM, Méthodologie & Flux (Kraljic, ANOVA, APS, BPM) et Usine 4.0.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

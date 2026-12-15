@@ -1,0 +1,723 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Security Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function hasExistingParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasParentUserOnWrite(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isMaxStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isStrList(arr, maxCount, maxItemLen) {
+      return arr is list && arr.size() <= maxCount && (
+        arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen)
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isMaxStr(data.displayName, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobBreakdown(b) {
+      return b is map
+        && b.keys().hasAll(['methodesIndus', 'caoErpStd', 'managementTerrain', 'supplyChainAchats', 'proximiteProfil'])
+        && b.keys().hasOnly(['methodesIndus', 'caoErpStd', 'managementTerrain', 'supplyChainAchats', 'proximiteProfil'])
+        && b.methodesIndus is number && b.methodesIndus >= 0 && b.methodesIndus <= 10
+        && b.caoErpStd is number && b.caoErpStd >= 0 && b.caoErpStd <= 10
+        && b.managementTerrain is number && b.managementTerrain >= 0 && b.managementTerrain <= 10
+        && b.supplyChainAchats is number && b.supplyChainAchats >= 0 && b.supplyChainAchats <= 10
+        && b.proximiteProfil is number && b.proximiteProfil >= 0 && b.proximiteProfil <= 10;
+    }
+
+    function isValidJobStatus(s) {
+      return isStrLen(s, 1, 40);
+    }
+
+    function isValidJobApplication(data, docId) {
+      return data.size() == 40
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'excelOrder', 'scoreSur10', 'compatibilitePct',
+          'dateAjout', 'dateParution', 'dateRappelStandby', 'entreprise', 'adresse',
+          'descriptionRapide', 'distanceTemps', 'poste', 'descriptionPoste',
+          'tailleEntreprise', 'profilRequis', 'deplacements', 'autreInfo',
+          'refAnnonce', 'lienAnnonce', 'contrat', 'salaire', 'experienceRequise',
+          'contact', 'dateEnvoi', 'dateRelance', 'dateEntretien', 'dateRemerciement',
+          'prochaineEtapeDate', 'prochaineEtapeLabel', 'notes', 'statut',
+          'breakdown', 'matchingSkills', 'matchedSituationIds', 'gaps',
+          'pitchConseille', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && data.ownerId == request.auth.uid
+        && data.excelOrder is number && data.excelOrder >= 0 && data.excelOrder <= 100000
+        && data.scoreSur10 is number && data.scoreSur10 >= 0 && data.scoreSur10 <= 10
+        && data.compatibilitePct is number && data.compatibilitePct >= 0 && data.compatibilitePct <= 100
+        && isMaxStr(data.dateAjout, 32)
+        && isMaxStr(data.dateParution, 32)
+        && isMaxStr(data.dateRappelStandby, 32)
+        && isStrLen(data.entreprise, 1, 200)
+        && isMaxStr(data.adresse, 300)
+        && isMaxStr(data.descriptionRapide, 2000)
+        && isMaxStr(data.distanceTemps, 120)
+        && isStrLen(data.poste, 1, 250)
+        && isMaxStr(data.descriptionPoste, 12000)
+        && isMaxStr(data.tailleEntreprise, 200)
+        && isMaxStr(data.profilRequis, 4000)
+        && isMaxStr(data.deplacements, 300)
+        && isMaxStr(data.autreInfo, 3000)
+        && isMaxStr(data.refAnnonce, 160)
+        && isMaxStr(data.lienAnnonce, 2500)
+        && isMaxStr(data.contrat, 100)
+        && isMaxStr(data.salaire, 150)
+        && isMaxStr(data.experienceRequise, 200)
+        && isMaxStr(data.contact, 400)
+        && isMaxStr(data.dateEnvoi, 32)
+        && isMaxStr(data.dateRelance, 32)
+        && isMaxStr(data.dateEntretien, 32)
+        && isMaxStr(data.dateRemerciement, 32)
+        && isMaxStr(data.prochaineEtapeDate, 32)
+        && isMaxStr(data.prochaineEtapeLabel, 300)
+        && isMaxStr(data.notes, 6000)
+        && isValidJobStatus(data.statut)
+        && isValidJobBreakdown(data.breakdown)
+        && isStrList(data.matchingSkills, 40, 250)
+        && isStrList(data.matchedSituationIds, 30, 80)
+        && isStrList(data.gaps, 40, 250)
+        && isMaxStr(data.pitchConseille, 3000)
+        && data.source in ['excel_initial', 'classement_maj', 'ia_url', 'manuel']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTargetCompany(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'sector', 'locations', 'careerUrl',
+          'lastCheckedDate', 'checkFrequencyDays', 'whyGoodFit', 'notes',
+          'favorite', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'sector', 'locations', 'careerUrl',
+          'lastCheckedDate', 'checkFrequencyDays', 'whyGoodFit', 'notes',
+          'favorite', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.name, 1, 200)
+        && isStrLen(data.sector, 0, 300)
+        && isStrLen(data.locations, 0, 400)
+        && isStrLen(data.careerUrl, 0, 2000)
+        && isStrLen(data.lastCheckedDate, 0, 32)
+        && data.checkFrequencyDays is number && data.checkFrequencyDays >= 1 && data.checkFrequencyDays <= 365
+        && isStrLen(data.whyGoodFit, 0, 2000)
+        && isStrLen(data.notes, 0, 2000)
+        && data.favorite is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarEvent(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'date', 'time', 'category', 'done',
+          'description', 'sourceUrl', 'linkedJobId', 'linkedTaskId',
+          'isSystemSynced', 'priority', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'date', 'time', 'category', 'done',
+          'description', 'sourceUrl', 'linkedJobId', 'linkedTaskId',
+          'isSystemSynced', 'priority', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.title, 1, 300)
+        && isStrLen(data.date, 1, 32)
+        && isStrLen(data.time, 0, 16)
+        && data.category in ['emploi', 'jardin', 'ingenierie', 'perso_vae']
+        && data.done is bool
+        && isStrLen(data.description, 0, 3000)
+        && isStrLen(data.sourceUrl, 0, 2000)
+        && isStrLen(data.linkedJobId, 0, 128)
+        && isStrLen(data.linkedTaskId, 0, 128)
+        && data.isSystemSynced is bool
+        && data.priority in ['high', 'normal', 'low']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTodoItem(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'category', 'priority', 'dueDate',
+          'done', 'notes', 'todoCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'category', 'priority', 'dueDate',
+          'done', 'notes', 'todoCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.title, 1, 300)
+        && data.category in ['emploi', 'jardin', 'ingenierie', 'perso_vae']
+        && data.priority in ['high', 'normal', 'low']
+        && isStrLen(data.dueDate, 0, 32)
+        && data.done is bool
+        && isStrLen(data.notes, 0, 2000)
+        && isStrLen(data.todoCreatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuickMemo(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'content', 'category', 'pinned',
+          'memoUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'content', 'category', 'pinned',
+          'memoUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.title, 1, 250)
+        && isStrLen(data.content, 0, 8000)
+        && data.category in ['emploi', 'jardin', 'ingenierie', 'perso_vae']
+        && data.pinned is bool
+        && isStrLen(data.memoUpdatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlannerTask(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'clientOrProject', 'phase', 'status',
+          'priority', 'dueDate', 'estimatedHours', 'linkedStudyId', 'notes',
+          'taskCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'clientOrProject', 'phase', 'status',
+          'priority', 'dueDate', 'estimatedHours', 'linkedStudyId', 'notes',
+          'taskCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.title, 1, 300)
+        && isStrLen(data.clientOrProject, 0, 200)
+        && data.phase in ['Dimensionnement', 'Thermique', 'CAO 3D', 'Devis Client']
+        && data.status in ['todo', 'in_progress', 'cad_review', 'done']
+        && data.priority in ['high', 'normal', 'low']
+        && isStrLen(data.dueDate, 0, 32)
+        && data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 10000
+        && isStrLen(data.linkedStudyId, 0, 128)
+        && isStrLen(data.notes, 0, 3000)
+        && isStrLen(data.taskCreatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductStudy(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectName', 'material', 'tipFamily', 'viscosity',
+          'mode', 'totalVolume', 'nozzleCount', 'unitVolume', 'energyKey',
+          'regulationKey', 'nozzleLetter', 'nozzleClass', 'selectedRangeId',
+          'selectedOptions', 'studyCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectName', 'material', 'tipFamily', 'viscosity',
+          'mode', 'totalVolume', 'nozzleCount', 'unitVolume', 'energyKey',
+          'regulationKey', 'nozzleLetter', 'nozzleClass', 'selectedRangeId',
+          'selectedOptions', 'studyCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.projectName, 1, 200)
+        && isStrLen(data.material, 1, 120)
+        && data.tipFamily in ['EASYTIP', 'TECHTIP']
+        && data.viscosity in ['LOW', 'HIGH']
+        && data.mode in ['total', 'unit']
+        && data.totalVolume is number && data.totalVolume >= 0 && data.totalVolume <= 1000000
+        && data.nozzleCount is number && data.nozzleCount >= 1 && data.nozzleCount <= 512
+        && data.unitVolume is number && data.unitVolume >= 0 && data.unitVolume <= 1000000
+        && isStrLen(data.energyKey, 1, 32)
+        && isStrLen(data.regulationKey, 1, 32)
+        && isStrLen(data.nozzleLetter, 1, 8)
+        && isStrLen(data.nozzleClass, 1, 8)
+        && isStrLen(data.selectedRangeId, 1, 128)
+        && isStrList(data.selectedOptions, 30, 80)
+        && isStrLen(data.studyCreatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDilatationRecord(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'metalId', 'metalName', 'alpha',
+          'lengthMm', 'tempInitialC', 'tempFinalC', 'deltaLCm', 'deltaLMm',
+          'finalLengthMm', 'geometryType', 'clearanceFinalMm',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'metalId', 'metalName', 'alpha',
+          'lengthMm', 'tempInitialC', 'tempFinalC', 'deltaLCm', 'deltaLMm',
+          'finalLengthMm', 'geometryType', 'clearanceFinalMm',
+          'recordCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.label, 1, 200)
+        && isStrLen(data.metalId, 1, 80)
+        && isStrLen(data.metalName, 1, 120)
+        && data.alpha is number
+        && data.lengthMm is number
+        && data.tempInitialC is number
+        && data.tempFinalC is number
+        && data.deltaLCm is number
+        && data.deltaLMm is number
+        && data.finalLengthMm is number
+        && isStrLen(data.geometryType, 0, 32)
+        && data.clearanceFinalMm is number
+        && isStrLen(data.recordCreatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomLauncherApp(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'subtitle', 'description', 'category',
+          'icon', 'accentColor', 'isBuiltin', 'pinned', 'kind', 'externalUrl',
+          'openInEmbed', 'formulaConfig', 'appCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'subtitle', 'description', 'category',
+          'icon', 'accentColor', 'isBuiltin', 'pinned', 'kind', 'externalUrl',
+          'openInEmbed', 'formulaConfig', 'appCreatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.title, 1, 150)
+        && isStrLen(data.subtitle, 0, 250)
+        && isStrLen(data.description, 0, 2000)
+        && isStrLen(data.category, 1, 50)
+        && isStrLen(data.icon, 1, 40)
+        && isStrLen(data.accentColor, 1, 32)
+        && data.isBuiltin == false
+        && data.pinned is bool
+        && data.kind in ['formula', 'link']
+        && isStrLen(data.externalUrl, 0, 2000)
+        && data.openInEmbed is bool
+        && data.formulaConfig is map
+        && data.formulaConfig.keys().hasAll(['variables', 'expression', 'resultLabel', 'resultUnit', 'precision', 'notes'])
+        && data.formulaConfig.keys().hasOnly(['variables', 'expression', 'resultLabel', 'resultUnit', 'precision', 'notes'])
+        && data.formulaConfig.variables is list && data.formulaConfig.variables.size() <= 20
+        && isStrLen(data.formulaConfig.expression, 0, 500)
+        && isStrLen(data.formulaConfig.resultLabel, 0, 120)
+        && isStrLen(data.formulaConfig.resultUnit, 0, 40)
+        && data.formulaConfig.precision is number
+        && isStrLen(data.formulaConfig.notes, 0, 1000)
+        && isStrLen(data.appCreatedAt, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data) {
+      return data.keys().hasAll(['ownerId', 'pinnedAppIds', 'opsState', 'industry40State', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'pinnedAppIds', 'opsState', 'industry40State', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isStrList(data.pinnedAppIds, 60, 128)
+        && data.opsState is map
+        && data.opsState.keys().hasAll(['columns', 'projects', 'parts', 'stock', 'shipments', 'kpis'])
+        && data.opsState.keys().hasOnly(['columns', 'projects', 'parts', 'stock', 'shipments', 'kpis'])
+        && data.opsState.columns is list && data.opsState.columns.size() <= 30
+        && data.opsState.projects is list && data.opsState.projects.size() <= 100
+        && data.opsState.parts is list && data.opsState.parts.size() <= 150
+        && data.opsState.stock is list && data.opsState.stock.size() <= 150
+        && data.opsState.shipments is list && data.opsState.shipments.size() <= 100
+        && data.opsState.kpis is list && data.opsState.kpis.size() <= 50
+        && data.industry40State is map
+        && data.industry40State.keys().hasAll(['machines', 'alerts', 'liveEnabled', 'pollIntervalSec'])
+        && data.industry40State.keys().hasOnly(['machines', 'alerts', 'liveEnabled', 'pollIntervalSec'])
+        && data.industry40State.machines is list && data.industry40State.machines.size() <= 40
+        && data.industry40State.alerts is list && data.industry40State.alerts.size() <= 40
+        && data.industry40State.liveEnabled is bool
+        && data.industry40State.pollIntervalSec is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isModernSubdocUpdate(docId) {
+      return existing().keys().hasAll(['id', 'ownerId', 'createdAt'])
+        && existing().createdAt is timestamp
+        && incoming().id == docId
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function isLegacySubdocMigration(docId) {
+      return (!existing().keys().hasAll(['id', 'ownerId', 'createdAt'])
+          || !(existing().createdAt is timestamp)
+          || existing().id != docId
+          || existing().ownerId != request.auth.uid)
+        && incoming().id == docId
+        && incoming().ownerId == request.auth.uid
+        && (
+          (existing().keys().hasAll(['createdAt'])
+            && existing().createdAt is timestamp
+            && incoming().createdAt == existing().createdAt)
+          || ((!existing().keys().hasAll(['createdAt'])
+              || !(existing().createdAt is timestamp))
+            && incoming().createdAt == request.time)
+        )
+        && incoming().updatedAt == request.time;
+    }
+
+    function isLegacyFieldCleanup(docId) {
+      return existing().keys().hasAll(['id', 'ownerId', 'createdAt'])
+        && existing().createdAt is timestamp
+        && incoming().diff(existing()).removedKeys().size() > 0
+        && incoming().id == docId
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !incoming().diff(existing()).addedKeys().hasAny(['id', 'ownerId', 'createdAt'])
+        && !incoming().diff(existing()).changedKeys().hasAny(['id', 'ownerId', 'createdAt']);
+    }
+
+    function isModernSettingsUpdate() {
+      return existing().keys().hasAll(['ownerId', 'createdAt'])
+        && existing().createdAt is timestamp
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function isLegacySettingsMigration() {
+      return (!existing().keys().hasAll(['ownerId', 'createdAt'])
+          || !(existing().createdAt is timestamp)
+          || existing().ownerId != request.auth.uid)
+        && incoming().ownerId == request.auth.uid
+        && (
+          (existing().keys().hasAll(['createdAt'])
+            && existing().createdAt is timestamp
+            && incoming().createdAt == existing().createdAt)
+          || ((!existing().keys().hasAll(['createdAt'])
+              || !(existing().createdAt is timestamp))
+            && incoming().createdAt == request.time)
+        )
+        && incoming().updatedAt == request.time;
+    }
+
+    function isLegacySettingsCleanup() {
+      return existing().keys().hasAll(['ownerId', 'createdAt'])
+        && existing().createdAt is timestamp
+        && incoming().diff(existing()).removedKeys().size() > 0
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !incoming().diff(existing()).addedKeys().hasAny(['ownerId', 'createdAt'])
+        && !incoming().diff(existing()).changedKeys().hasAny(['ownerId', 'createdAt']);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(jobId)
+          && isValidJobApplication(incoming(), jobId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(jobId)
+          && isValidJobApplication(incoming(), jobId)
+          && (
+            (isModernSubdocUpdate(jobId)
+              && !incoming().diff(existing()).affectedKeys().hasAny(['id', 'ownerId', 'createdAt']))
+            || isLegacySubdocMigration(jobId)
+            || isLegacyFieldCleanup(jobId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(jobId) && hasExistingParentUser(userId);
+      }
+
+      match /targetCompanies/{companyId} {
+        allow get: if isOwner(userId) && isValidId(companyId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(companyId)
+          && isValidTargetCompany(incoming(), companyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(companyId)
+          && isValidTargetCompany(incoming(), companyId)
+          && (
+            (isModernSubdocUpdate(companyId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'sector', 'locations', 'careerUrl', 'lastCheckedDate',
+                'checkFrequencyDays', 'whyGoodFit', 'notes', 'favorite', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(companyId)
+            || isLegacyFieldCleanup(companyId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(companyId) && hasExistingParentUser(userId);
+      }
+
+      match /calendarEvents/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(eventId)
+          && isValidCalendarEvent(incoming(), eventId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(eventId)
+          && isValidCalendarEvent(incoming(), eventId)
+          && (
+            (isModernSubdocUpdate(eventId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'date', 'time', 'category', 'done', 'description',
+                'sourceUrl', 'linkedJobId', 'linkedTaskId', 'isSystemSynced',
+                'priority', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(eventId)
+            || isLegacyFieldCleanup(eventId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(eventId) && hasExistingParentUser(userId);
+      }
+
+      match /todos/{todoId} {
+        allow get: if isOwner(userId) && isValidId(todoId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(todoId)
+          && isValidTodoItem(incoming(), todoId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(todoId)
+          && isValidTodoItem(incoming(), todoId)
+          && (
+            (isModernSubdocUpdate(todoId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'category', 'priority', 'dueDate', 'done', 'notes',
+                'todoCreatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(todoId)
+            || isLegacyFieldCleanup(todoId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(todoId) && hasExistingParentUser(userId);
+      }
+
+      match /memos/{memoId} {
+        allow get: if isOwner(userId) && isValidId(memoId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(memoId)
+          && isValidQuickMemo(incoming(), memoId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(memoId)
+          && isValidQuickMemo(incoming(), memoId)
+          && (
+            (isModernSubdocUpdate(memoId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'content', 'category', 'pinned', 'memoUpdatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(memoId)
+            || isLegacyFieldCleanup(memoId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(memoId) && hasExistingParentUser(userId);
+      }
+
+      match /plannerTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(taskId)
+          && isValidPlannerTask(incoming(), taskId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(taskId)
+          && isValidPlannerTask(incoming(), taskId)
+          && (
+            (isModernSubdocUpdate(taskId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'clientOrProject', 'phase', 'status', 'priority',
+                'dueDate', 'estimatedHours', 'linkedStudyId', 'notes',
+                'taskCreatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(taskId)
+            || isLegacyFieldCleanup(taskId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(taskId) && hasExistingParentUser(userId);
+      }
+
+      match /studies/{studyId} {
+        allow get: if isOwner(userId) && isValidId(studyId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(studyId)
+          && isValidProductStudy(incoming(), studyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(studyId)
+          && isValidProductStudy(incoming(), studyId)
+          && (
+            (isModernSubdocUpdate(studyId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'projectName', 'material', 'tipFamily', 'viscosity', 'mode',
+                'totalVolume', 'nozzleCount', 'unitVolume', 'energyKey',
+                'regulationKey', 'nozzleLetter', 'nozzleClass', 'selectedRangeId',
+                'selectedOptions', 'studyCreatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(studyId)
+            || isLegacyFieldCleanup(studyId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(studyId) && hasExistingParentUser(userId);
+      }
+
+      match /dilatationRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(recordId)
+          && isValidDilatationRecord(incoming(), recordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(recordId)
+          && isValidDilatationRecord(incoming(), recordId)
+          && (
+            (isModernSubdocUpdate(recordId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'label', 'metalId', 'metalName', 'alpha', 'lengthMm',
+                'tempInitialC', 'tempFinalC', 'deltaLCm', 'deltaLMm',
+                'finalLengthMm', 'geometryType', 'clearanceFinalMm',
+                'recordCreatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(recordId)
+            || isLegacyFieldCleanup(recordId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(recordId) && hasExistingParentUser(userId);
+      }
+
+      match /customApps/{appId} {
+        allow get: if isOwner(userId) && isValidId(appId) && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(appId)
+          && isValidCustomLauncherApp(incoming(), appId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && isValidId(appId)
+          && isValidCustomLauncherApp(incoming(), appId)
+          && (
+            (isModernSubdocUpdate(appId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'subtitle', 'description', 'category', 'icon',
+                'accentColor', 'isBuiltin', 'pinned', 'kind', 'externalUrl',
+                'openInEmbed', 'formulaConfig', 'appCreatedAt', 'updatedAt'
+              ]))
+            || isLegacySubdocMigration(appId)
+            || isLegacyFieldCleanup(appId)
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && isValidId(appId) && hasExistingParentUser(userId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && settingId == 'workspace' && hasExistingParentUser(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && settingId == 'workspace'
+          && isValidWorkspaceSettings(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOnWrite(userId);
+        allow update: if isOwner(userId) && settingId == 'workspace'
+          && isValidWorkspaceSettings(incoming())
+          && (
+            (isModernSettingsUpdate()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'pinnedAppIds', 'opsState', 'industry40State', 'updatedAt'
+              ]))
+            || isLegacySettingsMigration()
+            || isLegacySettingsCleanup()
+          )
+          && hasParentUserOnWrite(userId);
+        allow delete: if isOwner(userId) && settingId == 'workspace' && hasExistingParentUser(userId);
+      }
+    }
+  }
+}

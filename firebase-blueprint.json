@@ -1,0 +1,437 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace owner profile metadata without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Tracked job application record with compatibility scoring, dates, and status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "excelOrder": { "type": "number" },
+        "scoreSur10": { "type": "number" },
+        "compatibilitePct": { "type": "number" },
+        "dateAjout": { "type": "string", "maxLength": 32 },
+        "dateParution": { "type": "string", "maxLength": 32 },
+        "dateRappelStandby": { "type": "string", "maxLength": 32 },
+        "entreprise": { "type": "string", "maxLength": 200 },
+        "adresse": { "type": "string", "maxLength": 300 },
+        "descriptionRapide": { "type": "string", "maxLength": 2000 },
+        "distanceTemps": { "type": "string", "maxLength": 120 },
+        "poste": { "type": "string", "maxLength": 250 },
+        "descriptionPoste": { "type": "string", "maxLength": 12000 },
+        "tailleEntreprise": { "type": "string", "maxLength": 200 },
+        "profilRequis": { "type": "string", "maxLength": 4000 },
+        "deplacements": { "type": "string", "maxLength": 300 },
+        "autreInfo": { "type": "string", "maxLength": 3000 },
+        "refAnnonce": { "type": "string", "maxLength": 160 },
+        "lienAnnonce": { "type": "string", "maxLength": 2500 },
+        "contrat": { "type": "string", "maxLength": 100 },
+        "salaire": { "type": "string", "maxLength": 150 },
+        "experienceRequise": { "type": "string", "maxLength": 200 },
+        "contact": { "type": "string", "maxLength": 400 },
+        "dateEnvoi": { "type": "string", "maxLength": 32 },
+        "dateRelance": { "type": "string", "maxLength": 32 },
+        "dateEntretien": { "type": "string", "maxLength": 32 },
+        "dateRemerciement": { "type": "string", "maxLength": 32 },
+        "prochaineEtapeDate": { "type": "string", "maxLength": 32 },
+        "prochaineEtapeLabel": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 6000 },
+        "statut": {
+          "type": "string",
+          "enum": [
+            "À analyser",
+            "À postuler",
+            "Standby",
+            "Envoyée",
+            "À relancer",
+            "Entretien",
+            "Offre reçue",
+            "En pause / Plus tard",
+            "Pas intéressé",
+            "NÉGATIF",
+            "Poste pourvu",
+            "Hors sujet"
+          ],
+          "maxLength": 40
+        },
+        "breakdown": { "type": "object" },
+        "matchingSkills": { "type": "array" },
+        "matchedSituationIds": { "type": "array" },
+        "gaps": { "type": "array" },
+        "pitchConseille": { "type": "string", "maxLength": 3000 },
+        "source": {
+          "type": "string",
+          "enum": ["excel_initial", "classement_maj", "ia_url", "manuel"],
+          "maxLength": 32
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "excelOrder",
+        "scoreSur10",
+        "compatibilitePct",
+        "dateAjout",
+        "entreprise",
+        "poste",
+        "statut",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TargetCompany": {
+      "title": "TargetCompany",
+      "description": "Watched target company for periodic career portal checks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "sector": { "type": "string", "maxLength": 300 },
+        "locations": { "type": "string", "maxLength": 400 },
+        "careerUrl": { "type": "string", "maxLength": 2000 },
+        "lastCheckedDate": { "type": "string", "maxLength": 32 },
+        "checkFrequencyDays": { "type": "number" },
+        "whyGoodFit": { "type": "string", "maxLength": 2000 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "favorite": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "sector",
+        "locations",
+        "careerUrl",
+        "lastCheckedDate",
+        "checkFrequencyDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Unified calendar custom event (garden, engineering, personal/VAE, job).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 32 },
+        "time": { "type": "string", "maxLength": 16 },
+        "category": {
+          "type": "string",
+          "enum": ["emploi", "jardin", "ingenierie", "perso_vae"],
+          "maxLength": 32
+        },
+        "done": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 3000 },
+        "sourceUrl": { "type": "string", "maxLength": 2000 },
+        "linkedJobId": { "type": "string", "maxLength": 128 },
+        "linkedTaskId": { "type": "string", "maxLength": 128 },
+        "isSystemSynced": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["high", "normal", "low"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "date", "category", "done", "createdAt", "updatedAt"]
+    },
+    "TodoItem": {
+      "title": "TodoItem",
+      "description": "Quick to-do task in unified planning view.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "category": {
+          "type": "string",
+          "enum": ["emploi", "jardin", "ingenierie", "perso_vae"],
+          "maxLength": 32
+        },
+        "priority": { "type": "string", "enum": ["high", "normal", "low"], "maxLength": 16 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "done": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "todoCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "category", "priority", "done", "createdAt", "updatedAt"]
+    },
+    "QuickMemo": {
+      "title": "QuickMemo",
+      "description": "Quick memo note in unified planning view.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 250 },
+        "content": { "type": "string", "maxLength": 8000 },
+        "category": {
+          "type": "string",
+          "enum": ["emploi", "jardin", "ingenierie", "perso_vae"],
+          "maxLength": 32
+        },
+        "pinned": { "type": "boolean" },
+        "memoUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "content", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Engineering project planner task.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "clientOrProject": { "type": "string", "maxLength": 200 },
+        "phase": {
+          "type": "string",
+          "enum": ["Dimensionnement", "Thermique", "CAO 3D", "Devis Client"],
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "cad_review", "done"],
+          "maxLength": 32
+        },
+        "priority": { "type": "string", "enum": ["high", "normal", "low"], "maxLength": 16 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "estimatedHours": { "type": "number" },
+        "linkedStudyId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "taskCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "clientOrProject",
+        "phase",
+        "status",
+        "priority",
+        "dueDate",
+        "estimatedHours",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductStudy": {
+      "title": "ProductStudy",
+      "description": "Saved Interactive Product Possibility study.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "maxLength": 200 },
+        "material": { "type": "string", "maxLength": 120 },
+        "tipFamily": { "type": "string", "enum": ["EASYTIP", "TECHTIP"], "maxLength": 16 },
+        "viscosity": { "type": "string", "enum": ["LOW", "HIGH"], "maxLength": 16 },
+        "mode": { "type": "string", "enum": ["total", "unit"], "maxLength": 16 },
+        "totalVolume": { "type": "number" },
+        "nozzleCount": { "type": "number" },
+        "unitVolume": { "type": "number" },
+        "energyKey": { "type": "string", "maxLength": 32 },
+        "regulationKey": { "type": "string", "maxLength": 32 },
+        "nozzleLetter": { "type": "string", "maxLength": 8 },
+        "nozzleClass": { "type": "string", "maxLength": 8 },
+        "selectedRangeId": { "type": "string", "maxLength": 128 },
+        "selectedOptions": { "type": "array" },
+        "studyCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectName",
+        "material",
+        "tipFamily",
+        "viscosity",
+        "mode",
+        "nozzleCount",
+        "unitVolume",
+        "energyKey",
+        "regulationKey",
+        "nozzleLetter",
+        "nozzleClass",
+        "selectedRangeId",
+        "selectedOptions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DilatationRecord": {
+      "title": "DilatationRecord",
+      "description": "Saved thermal dilatation calculation record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 200 },
+        "metalId": { "type": "string", "maxLength": 80 },
+        "metalName": { "type": "string", "maxLength": 120 },
+        "alpha": { "type": "number" },
+        "lengthMm": { "type": "number" },
+        "tempInitialC": { "type": "number" },
+        "tempFinalC": { "type": "number" },
+        "deltaLCm": { "type": "number" },
+        "deltaLMm": { "type": "number" },
+        "finalLengthMm": { "type": "number" },
+        "geometryType": { "type": "string", "maxLength": 32 },
+        "clearanceFinalMm": { "type": "number" },
+        "recordCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "label",
+        "metalId",
+        "metalName",
+        "alpha",
+        "lengthMm",
+        "tempInitialC",
+        "tempFinalC",
+        "deltaLCm",
+        "deltaLMm",
+        "finalLengthMm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomLauncherApp": {
+      "title": "CustomLauncherApp",
+      "description": "User-created formula or external link module in launcher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 150 },
+        "subtitle": { "type": "string", "maxLength": 250 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 50 },
+        "icon": { "type": "string", "maxLength": 40 },
+        "accentColor": { "type": "string", "maxLength": 32 },
+        "isBuiltin": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "kind": { "type": "string", "enum": ["formula", "link"], "maxLength": 20 },
+        "externalUrl": { "type": "string", "maxLength": 2000 },
+        "openInEmbed": { "type": "boolean" },
+        "formulaConfig": { "type": "object" },
+        "appCreatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "subtitle",
+        "description",
+        "category",
+        "icon",
+        "accentColor",
+        "isBuiltin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Workspace preferences, pinned app IDs, operations board, and Industry 4.0 layout.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pinnedAppIds": { "type": "array" },
+        "opsState": { "type": "object" },
+        "industry40State": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pinnedAppIds", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Workspace owner root document (non-PII)."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "User's job application tracker records."
+    },
+    "/users/{userId}/targetCompanies/{companyId}": {
+      "schema": { "$ref": "#/entities/TargetCompany" },
+      "description": "User's watched target companies."
+    },
+    "/users/{userId}/calendarEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "User's custom unified calendar events."
+    },
+    "/users/{userId}/todos/{todoId}": {
+      "schema": { "$ref": "#/entities/TodoItem" },
+      "description": "User's quick to-do items."
+    },
+    "/users/{userId}/memos/{memoId}": {
+      "schema": { "$ref": "#/entities/QuickMemo" },
+      "description": "User's quick memos."
+    },
+    "/users/{userId}/plannerTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "User's engineering planner tasks."
+    },
+    "/users/{userId}/studies/{studyId}": {
+      "schema": { "$ref": "#/entities/ProductStudy" },
+      "description": "User's saved product studies."
+    },
+    "/users/{userId}/dilatationRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/DilatationRecord" },
+      "description": "User's saved dilatation calculation records."
+    },
+    "/users/{userId}/customApps/{appId}": {
+      "schema": { "$ref": "#/entities/CustomLauncherApp" },
+      "description": "User's custom launcher apps."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "User's workspace preferences and operations/industry state."
+    }
+  }
+}
