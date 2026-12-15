@@ -88,10 +88,10 @@ service cloud.firestore {
         && r.round is number && r.round >= 1 && r.round <= 10
         && isMaxStr(r.date, 32)
         && isMaxStr(r.time, 16)
-        && r.mode in ['Visio', 'Téléphone', 'Présentiel', 'À confirmer']
+        && isStrLen(r.mode, 1, 32)
         && isMaxStr(r.locationOrLink, 1000)
         && isMaxStr(r.contacts, 400)
-        && r.status in ['Planifié', 'Effectué', 'Annulé']
+        && isStrLen(r.status, 1, 32)
         && isMaxStr(r.notes, 2000);
     }
 
@@ -124,7 +124,7 @@ service cloud.firestore {
           'statut', 'breakdown', 'matchingSkills', 'matchedSituationIds', 'gaps',
           'pitchConseille', 'source', 'createdAt', 'updatedAt'
         ])
-        && (!('entretiens' in data) || isValidInterviewRounds(data.entretiens))
+        && (!data.keys().hasAny(['entretiens']) || isValidInterviewRounds(data.entretiens))
         && data.id == docId
         && data.ownerId == request.auth.uid
         && data.excelOrder is number && data.excelOrder >= 0 && data.excelOrder <= 100000

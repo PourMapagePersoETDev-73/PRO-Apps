@@ -227,7 +227,8 @@ function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
     proximiteProfil: 5,
   };
 
-  return {
+  const entretiens = sanitizeInterviewRounds(job.entretiens);
+  const basePayload = {
     id: docId,
     ownerId: uid,
     excelOrder: clampNum(job.excelOrder, 0, 100000, 1),
@@ -255,7 +256,6 @@ function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
     dateEnvoi: clampStr(job.dateEnvoi, 32),
     dateRelance: clampStr(job.dateRelance, 32),
     dateEntretien: clampStr(job.dateEntretien, 32),
-    entretiens: sanitizeInterviewRounds(job.entretiens),
     dateRemerciement: clampStr(job.dateRemerciement, 32),
     prochaineEtapeDate: clampStr(job.prochaineEtapeDate, 32),
     prochaineEtapeLabel: clampStr(job.prochaineEtapeLabel, 300),
@@ -274,6 +274,7 @@ function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
     pitchConseille: clampStr(job.pitchConseille, 3000),
     source,
   };
+  return entretiens.length > 0 ? { ...basePayload, entretiens } : basePayload;
 }
 
 function sanitizeCompanyPayload(c: TargetCompanyWatch, uid: string) {
@@ -703,7 +704,13 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
           return { ok: true, op };
         } catch (healErr) {
           const baseMsg = healErr instanceof Error ? healErr.message : String(healErr);
-          const diag = `[keys=${Object.keys(existingData).length}, ts=${isFirestoreTimestampLike(existingData.createdAt)}, idOk=${existingData.id === op.data.id}, ownerOk=${existingData.ownerId === op.data.ownerId}]`;
+          const payloadKeys = Object.keys(op.data);
+          const existingKeys = Object.keys(existingData);
+          const missingInExisting = payloadKeys.filter((k) => !(k in existingData));
+          const extraInExisting = existingKeys.filter(
+            (k) => k !== 'createdAt' && k !== 'updatedAt' && !(k in op.data!)
+          );
+          const diag = `[keys=${existingKeys.length}->${payloadKeys.length + 2}, ts=${isFirestoreTimestampLike(existingData.createdAt)}, idOk=${existingData.id === op.data.id}, ownerOk=${existingData.ownerId === op.data.ownerId}, miss=${missingInExisting.join(',') || '-'}, extra=${extraInExisting.join(',') || '-'}]`;
           return {
             ok: false,
             error: new Error(`${baseMsg} ${diag}`),
