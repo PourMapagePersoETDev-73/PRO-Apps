@@ -124,7 +124,7 @@ service cloud.firestore {
           'statut', 'breakdown', 'matchingSkills', 'matchedSituationIds', 'gaps',
           'pitchConseille', 'source', 'createdAt', 'updatedAt'
         ])
-        && (!data.keys().hasAny(['entretiens']) || isValidInterviewRounds(data.entretiens))
+        && (!data.keys().hasAny(['entretiens']) || isValidInterviewRounds(data.get('entretiens', [])))
         && data.id == docId
         && data.ownerId == request.auth.uid
         && data.excelOrder is number && data.excelOrder >= 0 && data.excelOrder <= 100000

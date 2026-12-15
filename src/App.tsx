@@ -107,6 +107,37 @@ const STORAGE_KEYS = {
   memos: 'hotrunner_memos_v1',
 } as const;
 
+const PENDING_LOCAL_SYNC_KEY = 'hotrunner_pending_cloud_sync_v1';
+const CLOUD_SYNC_OK_V14_KEY = 'hotrunner_cloud_sync_ok_v14';
+const PRE_CLOUD_BACKUP_KEY = 'hotrunner_pre_cloud_backup_v1';
+
+function hasAnyStoredWorkspace(): boolean {
+  try {
+    return Boolean(
+      localStorage.getItem(STORAGE_KEYS.jobs) ||
+        localStorage.getItem(STORAGE_KEYS.studies) ||
+        localStorage.getItem(STORAGE_KEYS.tasks) ||
+        localStorage.getItem(STORAGE_KEYS.calendarEvents)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function savePreCloudBackup(snapshot: WorkspaceSnapshot): void {
+  try {
+    localStorage.setItem(
+      PRE_CLOUD_BACKUP_KEY,
+      JSON.stringify({
+        backedUpAt: new Date().toISOString(),
+        ...snapshot,
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function loadStored<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -310,6 +341,8 @@ export default function App() {
   const knownCloudIdsRef = useRef<KnownCloudIds>(createEmptyKnownIds());
   const syncHashesRef = useRef<SyncHashMap>(createEmptySyncHashes());
   const isCloudHydratingRef = useRef(false);
+  const hasMountedWorkspaceRef = useRef(false);
+  const hadStoredLocalWorkspaceRef = useRef<boolean>(hasAnyStoredWorkspace());
 
   const currentSnapshot: WorkspaceSnapshot = {
     apps,
@@ -344,10 +377,50 @@ export default function App() {
     return raw;
   };
 
-  const hydrateFromCloud = async (user: User, showSuccessToast = false) => {
+  const hydrateFromCloud = async (
+    user: User,
+    showSuccessToast = false,
+    forcePullFromCloud = false
+  ) => {
     setCloudSyncStatus('syncing');
     isCloudHydratingRef.current = true;
     try {
+      let hasPendingLocal = false;
+      let needsLocalFirstProtection = false;
+      try {
+        hasPendingLocal = localStorage.getItem(PENDING_LOCAL_SYNC_KEY) === '1';
+        needsLocalFirstProtection =
+          hadStoredLocalWorkspaceRef.current &&
+          localStorage.getItem(CLOUD_SYNC_OK_V14_KEY) !== '1';
+      } catch {
+        hasPendingLocal = false;
+        needsLocalFirstProtection = false;
+      }
+
+      if (!forcePullFromCloud && (hasPendingLocal || needsLocalFirstProtection)) {
+        savePreCloudBackup(latestSnapshotRef.current);
+        await pushLocalWorkspaceToCloud(
+          user.uid,
+          user.displayName || 'Utilisateur',
+          latestSnapshotRef.current,
+          knownCloudIdsRef.current,
+          syncHashesRef.current
+        );
+        try {
+          localStorage.removeItem(PENDING_LOCAL_SYNC_KEY);
+          localStorage.setItem(CLOUD_SYNC_OK_V14_KEY, '1');
+        } catch {
+          // ignore
+        }
+        setCloudHydratedUid(user.uid);
+        setCloudSyncStatus('synced');
+        setSyncErrorMsg(null);
+        if (showSuccessToast) {
+          showToast('Modifications locales conservées et envoyées vers Firebase ✓');
+        }
+        return;
+      }
+
       const result = await loadOrSeedCloudWorkspace(
         user.uid,
         user.displayName || 'Utilisateur',
@@ -356,6 +429,7 @@ export default function App() {
       knownCloudIdsRef.current = result.knownIds;
       syncHashesRef.current = result.hashes;
       if (result.source === 'loaded_from_cloud') {
+        savePreCloudBackup(latestSnapshotRef.current);
         await syncWorkspaceDiffToCloud(
           user.uid,
           result.snapshot,
@@ -381,6 +455,12 @@ export default function App() {
         setTodos(result.snapshot.todos);
         setMemos(result.snapshot.memos);
       }
+      try {
+        localStorage.removeItem(PENDING_LOCAL_SYNC_KEY);
+        localStorage.setItem(CLOUD_SYNC_OK_V14_KEY, '1');
+      } catch {
+        // ignore
+      }
       setCloudHydratedUid(user.uid);
       setCloudSyncStatus('synced');
       setSyncErrorMsg(null);
@@ -395,7 +475,7 @@ export default function App() {
       setCloudSyncStatus('error');
       setSyncErrorMsg(formatSyncError(error));
       if (showSuccessToast) {
-        showToast('Synchronisation Cloud impossible — mode local maintenu.');
+        showToast('Synchronisation Cloud impossible — données locales intactes.');
       }
     } finally {
       window.setTimeout(() => {
@@ -409,7 +489,7 @@ export default function App() {
       setCloudUser(user);
       setAuthReady(true);
       if (user) {
-        void hydrateFromCloud(user, false);
+        void hydrateFromCloud(user, false, false);
       } else {
         setCloudHydratedUid(null);
         setCloudSyncStatus('signed_out');
@@ -422,8 +502,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!hasMountedWorkspaceRef.current) {
+      hasMountedWorkspaceRef.current = true;
+      return;
+    }
+    if (isCloudHydratingRef.current) return;
+
+    try {
+      localStorage.setItem(PENDING_LOCAL_SYNC_KEY, '1');
+    } catch {
+      // ignore
+    }
+
     if (!authReady || !cloudUser || cloudHydratedUid !== cloudUser.uid) return;
-    if (isCloudHydratingRef.current || !isOnline) return;
+    if (!isOnline) return;
 
     const timer = window.setTimeout(async () => {
       if (isCloudHydratingRef.current) return;
@@ -435,6 +527,12 @@ export default function App() {
           knownCloudIdsRef.current,
           syncHashesRef.current
         );
+        try {
+          localStorage.removeItem(PENDING_LOCAL_SYNC_KEY);
+          localStorage.setItem(CLOUD_SYNC_OK_V14_KEY, '1');
+        } catch {
+          // ignore
+        }
         setCloudSyncStatus('synced');
         setSyncErrorMsg(null);
       } catch (error) {
@@ -623,7 +721,7 @@ export default function App() {
 
   const handleCloudPull = async () => {
     if (!cloudUser) return;
-    await hydrateFromCloud(cloudUser, true);
+    await hydrateFromCloud(cloudUser, true, true);
   };
 
   const handleCloudPush = async () => {
@@ -637,6 +735,12 @@ export default function App() {
         knownCloudIdsRef.current,
         syncHashesRef.current
       );
+      try {
+        localStorage.removeItem(PENDING_LOCAL_SYNC_KEY);
+        localStorage.setItem(CLOUD_SYNC_OK_V14_KEY, '1');
+      } catch {
+        // ignore
+      }
       setCloudHydratedUid(cloudUser.uid);
       setCloudSyncStatus('synced');
       setSyncErrorMsg(null);
@@ -903,20 +1007,27 @@ export default function App() {
       )}
 
       {syncErrorMsg && (
-        <div className="fixed bottom-5 left-5 right-5 sm:left-auto sm:max-w-md z-50 bg-white text-slate-900 border border-amber-400 rounded-xl shadow-xl p-3.5 flex items-start justify-between gap-3">
+        <div className="fixed bottom-5 left-5 right-5 sm:left-auto sm:max-w-lg z-50 bg-white text-slate-900 border border-amber-400 rounded-xl shadow-xl p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-extrabold text-amber-800">
-              Synchro Cloud en erreur (données locales intactes)
+              Synchro Cloud en erreur (vos modifications locales restent protégées)
             </p>
             <p className="text-[11px] text-slate-600 break-words">{syncErrorMsg}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportWorkspace}
+              className="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer whitespace-nowrap"
+            >
+              Sauvegarde JSON
+            </button>
             {cloudUser && (
               <button
                 type="button"
                 onClick={handleCloudPush}
                 disabled={cloudSyncStatus === 'syncing'}
-                className="text-xs font-bold text-sky-700 hover:text-sky-900 cursor-pointer disabled:opacity-50"
+                className="text-xs font-bold text-sky-700 hover:text-sky-900 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 Réessayer
               </button>
@@ -924,7 +1035,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSyncErrorMsg(null)}
-              className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer whitespace-nowrap"
             >
               Fermer
             </button>

@@ -670,6 +670,89 @@ async function healExistingSubdoc(
   });
 }
 
+function diagnoseJobRuleViolation(
+  payload: Record<string, unknown>,
+  docId: string,
+  existingData: Record<string, unknown>
+): string[] {
+  const issues: string[] = [];
+  if (payload.id !== docId) issues.push(`payloadId!=${docId}`);
+  if (existingData.id !== docId) issues.push(`existId=${String(existingData.id)}!=${docId}`);
+  if (existingData.ownerId !== payload.ownerId) issues.push('ownerMismatch');
+  if (!isFirestoreTimestampLike(existingData.createdAt)) issues.push('existCreatedAtNotTs');
+
+  const checkStr = (k: string, minLen: number, maxLen: number) => {
+    const v = payload[k];
+    if (typeof v !== 'string') issues.push(`${k}:notStr`);
+    else if (v.length < minLen || v.length > maxLen) issues.push(`${k}:len(${v.length})`);
+  };
+  const checkNum = (k: string, minVal: number, maxVal: number) => {
+    const v = payload[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < minVal || v > maxVal) {
+      issues.push(`${k}:num(${String(v)})`);
+    }
+  };
+
+  checkNum('excelOrder', 0, 100000);
+  checkNum('scoreSur10', 0, 10);
+  checkNum('compatibilitePct', 0, 100);
+  checkStr('entreprise', 1, 200);
+  checkStr('poste', 1, 250);
+  checkStr('statut', 1, 40);
+  checkStr('lienAnnonce', 0, 2500);
+  checkStr('notes', 0, 6000);
+
+  const validSources = ['excel_initial', 'classement_maj', 'ia_url', 'manuel'];
+  if (!validSources.includes(String(payload.source))) {
+    issues.push(`source:${String(payload.source)}`);
+  }
+
+  const b = payload.breakdown as Record<string, unknown> | undefined;
+  if (!b || typeof b !== 'object') {
+    issues.push('breakdown:notObj');
+  } else {
+    for (const bk of [
+      'methodesIndus',
+      'caoErpStd',
+      'managementTerrain',
+      'supplyChainAchats',
+      'proximiteProfil',
+    ]) {
+      const bv = b[bk];
+      if (typeof bv !== 'number' || !Number.isFinite(bv) || bv < 0 || bv > 10) {
+        issues.push(`breakdown.${bk}:${String(bv)}`);
+      }
+    }
+  }
+
+  if ('entretiens' in payload) {
+    const arr = payload.entretiens;
+    if (!Array.isArray(arr) || arr.length > 10) {
+      issues.push('entretiens:list');
+    } else if (arr.length > 0) {
+      const r0 = arr[0] as Record<string, unknown>;
+      if (!r0 || typeof r0 !== 'object') {
+        issues.push('entretiens[0]:notObj');
+      } else {
+        if (typeof r0.id !== 'string' || r0.id.length < 1 || r0.id.length > 80) {
+          issues.push('ent[0].id');
+        }
+        if (typeof r0.round !== 'number' || r0.round < 1 || r0.round > 10) {
+          issues.push('ent[0].round');
+        }
+        if (typeof r0.mode !== 'string' || r0.mode.length < 1 || r0.mode.length > 32) {
+          issues.push('ent[0].mode');
+        }
+        if (typeof r0.status !== 'string' || r0.status.length < 1 || r0.status.length > 32) {
+          issues.push('ent[0].status');
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
 async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
   if (op.kind === 'delete') {
     try {
@@ -703,6 +786,7 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
           await healExistingSubdoc(op.ref, op.data, existingData, true);
           return { ok: true, op };
         } catch (healErr) {
+          const firstMsg = error instanceof Error ? error.message : String(error);
           const baseMsg = healErr instanceof Error ? healErr.message : String(healErr);
           const payloadKeys = Object.keys(op.data);
           const existingKeys = Object.keys(existingData);
@@ -710,7 +794,10 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
           const extraInExisting = existingKeys.filter(
             (k) => k !== 'createdAt' && k !== 'updatedAt' && !(k in op.data!)
           );
-          const diag = `[keys=${existingKeys.length}->${payloadKeys.length + 2}, ts=${isFirestoreTimestampLike(existingData.createdAt)}, idOk=${existingData.id === op.data.id}, ownerOk=${existingData.ownerId === op.data.ownerId}, miss=${missingInExisting.join(',') || '-'}, extra=${extraInExisting.join(',') || '-'}]`;
+          const violations = op.ref.path.includes('/jobs/')
+            ? diagnoseJobRuleViolation(op.data, op.ref.id, existingData)
+            : [];
+          const diag = `[keys=${existingKeys.length}->${payloadKeys.length + 2}, ts=${isFirestoreTimestampLike(existingData.createdAt)}, docOk=${op.data.id === op.ref.id}, idOk=${existingData.id === op.data.id}, ownerOk=${existingData.ownerId === op.data.ownerId}, miss=${missingInExisting.join(',') || '-'}, extra=${extraInExisting.join(',') || '-'}, viol=${violations.join('|') || 'none'}, err1=${firstMsg}]`;
           return {
             ok: false,
             error: new Error(`${baseMsg} ${diag}`),
