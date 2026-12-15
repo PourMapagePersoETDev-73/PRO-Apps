@@ -527,15 +527,11 @@ service cloud.firestore {
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && hasParentUserOnWrite(userId);
-        allow update: if isOwner(userId) && isValidId(jobId)
-          && isValidJobApplication(incoming(), jobId)
-          && (
-            (isModernSubdocUpdate(jobId)
-              && !incoming().diff(existing()).affectedKeys().hasAny(['id', 'ownerId', 'createdAt']))
-            || isLegacySubdocMigration(jobId)
-            || isLegacyFieldCleanup(jobId)
-          )
-          && hasParentUserOnWrite(userId);
+       allow update: if isOwner(userId) && isValidId(jobId)
+     && isValidJobApplication(incoming(), jobId)
+     && incoming().id == existing().id
+     && incoming().ownerId == existing().ownerId
+     && hasParentUserOnWrite(userId);
         allow delete: if isOwner(userId) && isValidId(jobId) && hasExistingParentUser(userId);
       }
 
