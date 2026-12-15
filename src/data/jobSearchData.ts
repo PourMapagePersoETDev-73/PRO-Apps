@@ -190,12 +190,18 @@ export function isJobRelanceDone(
   if (job.dateEntretien) return true;
   if (!job.dateRelance) return false;
   if (job.statut === 'À relancer') return false;
-  if (job.dateRelance < todayIso) return true;
-  if (job.dateRelance === todayIso) {
-    const isSameDayPlanned =
-      job.prochaineEtapeDate === job.dateRelance &&
-      /^relancer\b/i.test((job.prochaineEtapeLabel || '').trim());
-    return !isSameDayPlanned;
+  const label = (job.prochaineEtapeLabel || '').trim();
+  if (/^suivi\s+relance\b/i.test(label)) return true;
+  const isPlannedRelance =
+    job.dateRelance > todayIso ||
+    (job.dateRelance === job.prochaineEtapeDate && /relancer/i.test(label));
+  if (
+    !isPlannedRelance &&
+    Boolean(job.prochaineEtapeDate) &&
+    job.prochaineEtapeDate > job.dateRelance &&
+    !/relancer/i.test(label)
+  ) {
+    return true;
   }
   return false;
 }

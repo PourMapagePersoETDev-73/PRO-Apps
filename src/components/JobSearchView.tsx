@@ -598,17 +598,37 @@ export function JobSearchView({
     );
   };
 
-  const handleMarkFollowedUpToday = (job: JobApplicationRecord) => {
-    const nextCheck = computeAutoRelanceDate(todayIso, 7);
+  const handleMarkRelanceDoneOnDate = (
+    job: JobApplicationRecord,
+    targetDate: string
+  ) => {
+    const sentDate = targetDate || todayIso;
+    const nextCheck = computeAutoRelanceDate(sentDate, 7);
+    const noteTag = `Relancée le ${sentDate}`;
     updateJob(job.id, {
       statut: 'Envoyée',
-      dateRelance: todayIso,
+      dateRelance: sentDate,
       prochaineEtapeDate: nextCheck,
       prochaineEtapeLabel: `Suivi relance ${job.entreprise}`,
-      notes: job.notes
-        ? `${job.notes} · Relancée le ${todayIso}`
-        : `Relancée le ${todayIso}`,
+      notes: job.notes?.includes(noteTag)
+        ? job.notes
+        : job.notes
+        ? `${job.notes} · ${noteTag}`
+        : noteTag,
     });
+  };
+
+  const handleUnmarkRelanceDone = (job: JobApplicationRecord) => {
+    updateJob(job.id, {
+      prochaineEtapeDate: job.dateRelance || job.prochaineEtapeDate,
+      prochaineEtapeLabel: job.dateRelance
+        ? `Relancer ${job.entreprise}`
+        : job.prochaineEtapeLabel,
+    });
+  };
+
+  const handleMarkFollowedUpToday = (job: JobApplicationRecord) => {
+    handleMarkRelanceDoneOnDate(job, todayIso);
   };
 
   const handleDownloadCsv = () => {
@@ -1804,9 +1824,7 @@ export function JobSearchView({
                       ? 'empty'
                       : relanceDone
                       ? 'done'
-                      : relanceIsUrgent
-                      ? 'alert'
-                      : 'planned',
+                      : 'alert',
                     auto: !job.dateRelance && Boolean(job.dateEnvoi),
                     missing: false,
                   },
@@ -2045,12 +2063,11 @@ export function JobSearchView({
                         {nextStep && (
                           <div
                             className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-md max-w-full ${
-                              nextStep.level === 'urgent'
+                              nextStep.level === 'urgent' || nextStep.kind === 'relance'
                                 ? 'bg-amber-100 text-amber-950 border border-amber-400'
                                 : nextStep.kind === 'standby'
                                 ? 'bg-violet-100 text-violet-950 border border-violet-300'
                                 : nextStep.level === 'soon' ||
-                                  nextStep.kind === 'relance' ||
                                   nextStep.level === 'planned'
                                 ? 'bg-sky-100 text-sky-950 border border-sky-300'
                                 : /relance effectuée/i.test(nextStep.label)
@@ -2339,11 +2356,11 @@ export function JobSearchView({
                   return (
                     <div
                       className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
-                        step.level === 'urgent'
+                        step.level === 'urgent' || step.kind === 'relance'
                           ? 'bg-amber-50 border-amber-300 text-amber-950'
                           : step.kind === 'standby'
                           ? 'bg-violet-50 border-violet-200 text-violet-950'
-                          : step.level === 'soon' || step.kind === 'relance'
+                          : step.level === 'soon'
                           ? 'bg-sky-50 border-sky-300 text-sky-950'
                           : step.level === 'none' && /relance effectuée/i.test(step.label)
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
@@ -2375,6 +2392,23 @@ export function JobSearchView({
                             Fixer relance {formatShortDate(step.date)}
                           </button>
                         )}
+                        {step.kind === 'relance' &&
+                          selectedJob.dateRelance &&
+                          selectedJob.dateRelance < todayIso && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleMarkRelanceDoneOnDate(
+                                  selectedJob,
+                                  selectedJob.dateRelance
+                                )
+                              }
+                              title="Valider la relance avec la date déjà saisie sans la remplacer par aujourd'hui"
+                              className="px-2.5 py-1 text-[11px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white rounded-md cursor-pointer"
+                            >
+                              Faite le {formatShortDate(selectedJob.dateRelance)} ✓
+                            </button>
+                          )}
                         {step.kind === 'relance' && (
                           <button
                             type="button"
@@ -2800,16 +2834,18 @@ export function JobSearchView({
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                               isJobRelanceDone(selectedJob, todayIso)
                                 ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                                : 'text-sky-800 bg-sky-50 border-sky-200'
+                                : 'text-amber-900 bg-amber-50 border-amber-300'
                             }`}
                           >
                             {isJobRelanceDone(selectedJob, todayIso)
                               ? 'Effectuée'
+                              : selectedJob.dateRelance < todayIso
+                              ? 'En retard'
                               : `${getRelanceTimeSlot(selectedJob.dateRelance).shortDay} ${getRelanceTimeSlot(selectedJob.dateRelance).slotLabel}`.trim()}
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 flex-1 justify-end">
+                      <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
                         <input
                           type="date"
                           value={selectedJob.dateRelance}
@@ -2827,20 +2863,16 @@ export function JobSearchView({
                                 'Week-end décalé au lundi après-midi (relances uniquement du lundi après-midi au vendredi matin).'
                               );
                             }
-                            const isPastRelance = Boolean(val && val < todayIso);
+                            const wasDone = isJobRelanceDone(selectedJob, todayIso);
                             updateJob(selectedJob.id, {
                               dateRelance: val,
-                              statut:
-                                isPastRelance && selectedJob.statut === 'À relancer'
-                                  ? 'Envoyée'
-                                  : selectedJob.statut,
-                              prochaineEtapeDate: isPastRelance
-                                ? selectedJob.prochaineEtapeDate === selectedJob.dateRelance
-                                  ? val
-                                  : selectedJob.prochaineEtapeDate
-                                : val || selectedJob.prochaineEtapeDate,
+                              prochaineEtapeDate: val
+                                ? wasDone
+                                  ? computeAutoRelanceDate(val, 7)
+                                  : val
+                                : selectedJob.prochaineEtapeDate,
                               prochaineEtapeLabel: val
-                                ? isPastRelance
+                                ? wasDone
                                   ? `Suivi relance ${selectedJob.entreprise}`
                                   : `Relancer ${selectedJob.entreprise}`
                                 : selectedJob.prochaineEtapeLabel,
@@ -2848,6 +2880,33 @@ export function JobSearchView({
                           }}
                           className="px-2 py-1 font-mono border border-slate-300 rounded-md bg-white"
                         />
+                        {selectedJob.dateRelance && (
+                          <label
+                            title="Cocher si la relance a bien été envoyée à cette date (conserve la date saisie et passe le jalon au vert)"
+                            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded border cursor-pointer select-none ${
+                              isJobRelanceDone(selectedJob, todayIso)
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                : 'bg-white border-slate-300 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isJobRelanceDone(selectedJob, todayIso)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  handleMarkRelanceDoneOnDate(
+                                    selectedJob,
+                                    selectedJob.dateRelance
+                                  );
+                                } else {
+                                  handleUnmarkRelanceDone(selectedJob);
+                                }
+                              }}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                            />
+                            Faite
+                          </label>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -3486,22 +3545,38 @@ export function JobSearchView({
                                   'Week-end décalé au lundi après-midi (fenêtre lun. apr.-midi → ven. matin).'
                                 );
                               }
-                              const isPastRelance = Boolean(val && val < todayIso);
+                              const wasDone = isJobRelanceDone(job, todayIso);
                               updateJob(job.id, {
                                 dateRelance: val,
-                                statut:
-                                  isPastRelance && job.statut === 'À relancer'
-                                    ? 'Envoyée'
-                                    : job.statut,
-                                prochaineEtapeLabel:
-                                  isPastRelance &&
-                                  /^relancer\b/i.test((job.prochaineEtapeLabel || '').trim())
+                                prochaineEtapeDate: val
+                                  ? wasDone
+                                    ? computeAutoRelanceDate(val, 7)
+                                    : val
+                                  : job.prochaineEtapeDate,
+                                prochaineEtapeLabel: val
+                                  ? wasDone
                                     ? `Suivi relance ${job.entreprise}`
-                                    : job.prochaineEtapeLabel,
+                                    : `Relancer ${job.entreprise}`
+                                  : job.prochaineEtapeLabel,
                               });
                             }}
                             className="px-1.5 py-1 text-xs font-mono border border-slate-200 rounded bg-white"
                           />
+                          {job.dateRelance && (
+                            <input
+                              type="checkbox"
+                              checked={isJobRelanceDone(job, todayIso)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  handleMarkRelanceDoneOnDate(job, job.dateRelance);
+                                } else {
+                                  handleUnmarkRelanceDone(job);
+                                }
+                              }}
+                              title="Cocher si la relance a été effectuée à cette date"
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 cursor-pointer"
+                            />
+                          )}
                           {job.dateRelance && (
                             <button
                               type="button"
@@ -4083,6 +4158,21 @@ export function JobSearchView({
                       <Send className="w-3.5 h-3.5" />
                       Postulé Auj. (+J+7)
                     </button>
+                    {job.dateRelance &&
+                      job.dateRelance < todayIso &&
+                      !isJobRelanceDone(job, todayIso) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleMarkRelanceDoneOnDate(job, job.dateRelance)
+                          }
+                          title="Valider la relance à la date déjà saisie sans la remplacer par aujourd'hui"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Faite le {formatShortDate(job.dateRelance)}
+                        </button>
+                      )}
                     <button
                       type="button"
                       onClick={() => handleMarkFollowedUpToday(job)}
