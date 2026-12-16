@@ -206,6 +206,78 @@ function sanitizeInterviewRounds(raw: unknown): JobInterviewRound[] {
   return out;
 }
 
+const SYS_ENTRETIENS_MEMO_ID = 'sys_job_entretiens_v1';
+
+function serializeEntretiensMapSafely(
+  map: Record<string, JobInterviewRound[]>,
+  maxBytes = 7800
+): string {
+  const rawJson = JSON.stringify(map);
+  if (utf8Encoder.encode(rawJson).length <= maxBytes) {
+    return rawJson;
+  }
+  const compact: Record<string, JobInterviewRound[]> = {};
+  for (const [jobId, rounds] of Object.entries(map)) {
+    compact[jobId] = rounds.map((r) => ({
+      ...r,
+      locationOrLink: clampStr(r.locationOrLink, 180),
+      contacts: clampStr(r.contacts, 100),
+      notes: clampStr(r.notes, 180),
+    }));
+  }
+  const compactJson = JSON.stringify(compact);
+  if (utf8Encoder.encode(compactJson).length <= maxBytes) {
+    return compactJson;
+  }
+  const minimal: Record<string, JobInterviewRound[]> = {};
+  for (const [jobId, rounds] of Object.entries(map)) {
+    const candidate = {
+      ...minimal,
+      [jobId]: rounds.map((r) => ({
+        ...r,
+        locationOrLink: clampStr(r.locationOrLink, 80),
+        contacts: clampStr(r.contacts, 60),
+        notes: '',
+      })),
+    };
+    if (utf8Encoder.encode(JSON.stringify(candidate)).length > maxBytes) {
+      break;
+    }
+    minimal[jobId] = candidate[jobId];
+  }
+  return JSON.stringify(minimal);
+}
+
+function buildCloudMemosWithEntretiens(
+  memos: QuickMemoNote[],
+  jobOffers: JobApplicationRecord[]
+): QuickMemoNote[] {
+  const userMemos = memos.filter(
+    (m) => toFirestoreDocId(m.id, 'memo') !== SYS_ENTRETIENS_MEMO_ID
+  );
+  const entretiensMap: Record<string, JobInterviewRound[]> = {};
+  for (const job of jobOffers) {
+    const cleanRounds = sanitizeInterviewRounds(job.entretiens);
+    if (cleanRounds.length > 0) {
+      entretiensMap[toFirestoreDocId(job.id, 'job')] = cleanRounds;
+    }
+  }
+  if (Object.keys(entretiensMap).length === 0) {
+    return userMemos;
+  }
+  return [
+    ...userMemos,
+    {
+      id: SYS_ENTRETIENS_MEMO_ID,
+      title: '__sys_job_entretiens_v1__',
+      content: serializeEntretiensMapSafely(entretiensMap),
+      category: 'emploi',
+      pinned: false,
+      updatedAt: '2026-12-16T00:00:00.000Z',
+    },
+  ];
+}
+
 function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
   const docId = toFirestoreDocId(job.id, 'job');
   const statut: JobApplicationStatus = VALID_JOB_STATUSES.has(job.statut)
@@ -753,6 +825,35 @@ function diagnoseJobRuleViolation(
   return issues;
 }
 
+async function tryJobWriteWithoutEntretiens(
+  op: BatchWriteOp,
+  existingData?: Record<string, unknown>
+): Promise<boolean> {
+  if (!op.data || !op.ref.path.includes('/jobs/') || !('entretiens' in op.data)) {
+    return false;
+  }
+  const strippedPayload = { ...op.data };
+  delete strippedPayload.entretiens;
+  try {
+    if (existingData) {
+      try {
+        await healExistingSubdoc(op.ref, strippedPayload, existingData, false);
+      } catch {
+        await healExistingSubdoc(op.ref, strippedPayload, existingData, true);
+      }
+    } else {
+      await setDoc(op.ref, {
+        ...strippedPayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
   if (op.kind === 'delete') {
     try {
@@ -774,6 +875,9 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
       try {
         const existingSnap = await getDoc(op.ref);
         if (!existingSnap.exists()) {
+          if (await tryJobWriteWithoutEntretiens(op)) {
+            return { ok: true, op };
+          }
           await setDoc(op.ref, {
             ...op.data,
             createdAt: serverTimestamp(),
@@ -786,6 +890,9 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
           await healExistingSubdoc(op.ref, op.data, existingData, true);
           return { ok: true, op };
         } catch (healErr) {
+          if (await tryJobWriteWithoutEntretiens(op, existingData)) {
+            return { ok: true, op };
+          }
           const firstMsg = error instanceof Error ? error.message : String(error);
           const baseMsg = healErr instanceof Error ? healErr.message : String(healErr);
           const payloadKeys = Object.keys(op.data);
@@ -827,11 +934,16 @@ async function executeSingleOp(op: BatchWriteOp): Promise<OpResult> {
       try {
         const existingSnap = await getDoc(op.ref);
         if (existingSnap.exists()) {
-          await healExistingSubdoc(
-            op.ref,
-            op.data,
-            (existingSnap.data() ?? {}) as Record<string, unknown>
-          );
+          const existingData = (existingSnap.data() ?? {}) as Record<string, unknown>;
+          try {
+            await healExistingSubdoc(op.ref, op.data, existingData);
+            return { ok: true, op };
+          } catch {
+            if (await tryJobWriteWithoutEntretiens(op, existingData)) {
+              return { ok: true, op };
+            }
+          }
+        } else if (await tryJobWriteWithoutEntretiens(op)) {
           return { ok: true, op };
         }
       } catch (fallbackErr) {
@@ -958,7 +1070,13 @@ export async function uploadFullWorkspaceToCloud(
     sanitizeCalendarPayload
   );
   queueCollection(snapshot.todos, 'todos', knownIds.todos, hashes.todos, sanitizeTodoPayload);
-  queueCollection(snapshot.memos, 'memos', knownIds.memos, hashes.memos, sanitizeMemoPayload);
+  queueCollection(
+    buildCloudMemosWithEntretiens(snapshot.memos, snapshot.jobOffers),
+    'memos',
+    knownIds.memos,
+    hashes.memos,
+    sanitizeMemoPayload
+  );
   queueCollection(
     snapshot.tasks,
     'plannerTasks',
@@ -1113,7 +1231,13 @@ export async function syncWorkspaceDiffToCloud(
     sanitizeCalendarPayload
   );
   diffCollection(snapshot.todos, 'todos', knownIds.todos, hashes.todos, sanitizeTodoPayload);
-  diffCollection(snapshot.memos, 'memos', knownIds.memos, hashes.memos, sanitizeMemoPayload);
+  diffCollection(
+    buildCloudMemosWithEntretiens(snapshot.memos, snapshot.jobOffers),
+    'memos',
+    knownIds.memos,
+    hashes.memos,
+    sanitizeMemoPayload
+  );
   diffCollection(
     snapshot.tasks,
     'plannerTasks',
@@ -1230,15 +1354,50 @@ export async function loadOrSeedCloudWorkspace(
     };
   }
 
+  const sysEntretiensMap: Record<string, JobInterviewRound[]> = {};
+  const loadedMemos: QuickMemoNote[] = [];
+  for (const d of memosSnap.docs) {
+    const raw = d.data();
+    knownIds.memos.add(d.id);
+    const base = stripCloudFields(raw);
+    const clean: QuickMemoNote = {
+      ...(base as unknown as QuickMemoNote),
+      updatedAt:
+        typeof raw.memoUpdatedAt === 'string' && raw.memoUpdatedAt
+          ? raw.memoUpdatedAt
+          : new Date().toISOString(),
+    };
+    hashes.memos.set(d.id, JSON.stringify(sanitizeMemoPayload(clean, uid)));
+    if (d.id === SYS_ENTRETIENS_MEMO_ID && typeof raw.content === 'string') {
+      try {
+        const parsed = JSON.parse(raw.content) as Record<string, unknown>;
+        if (parsed && typeof parsed === 'object') {
+          for (const [jobDocId, rounds] of Object.entries(parsed)) {
+            const safeRounds = sanitizeInterviewRounds(rounds);
+            if (safeRounds.length > 0) {
+              sysEntretiensMap[jobDocId] = safeRounds;
+            }
+          }
+        }
+      } catch {
+        // ignore malformed fallback memo payload
+      }
+      continue;
+    }
+    loadedMemos.push(clean);
+  }
+
   const loadedJobs: JobApplicationRecord[] = jobsSnap.docs.map((d) => {
     const raw = d.data();
     knownIds.jobs.add(d.id);
     const stripped = stripCloudFields(raw) as unknown as JobApplicationRecord;
+    const rawRounds = Array.isArray(raw.entretiens)
+      ? sanitizeInterviewRounds(raw.entretiens)
+      : [];
+    const mergedRounds = rawRounds.length > 0 ? rawRounds : sysEntretiensMap[d.id] ?? [];
     const clean: JobApplicationRecord = {
       ...stripped,
-      entretiens: Array.isArray(raw.entretiens)
-        ? sanitizeInterviewRounds(raw.entretiens)
-        : undefined,
+      entretiens: mergedRounds.length > 0 ? mergedRounds : undefined,
     };
     hashes.jobs.set(d.id, JSON.stringify(sanitizeJobPayload(clean, uid)));
     return clean;
@@ -1272,21 +1431,6 @@ export async function loadOrSeedCloudWorkspace(
           : new Date().toISOString(),
     };
     hashes.todos.set(d.id, JSON.stringify(sanitizeTodoPayload(clean, uid)));
-    return clean;
-  });
-
-  const loadedMemos: QuickMemoNote[] = memosSnap.docs.map((d) => {
-    const raw = d.data();
-    knownIds.memos.add(d.id);
-    const base = stripCloudFields(raw);
-    const clean: QuickMemoNote = {
-      ...(base as unknown as QuickMemoNote),
-      updatedAt:
-        typeof raw.memoUpdatedAt === 'string' && raw.memoUpdatedAt
-          ? raw.memoUpdatedAt
-          : new Date().toISOString(),
-    };
-    hashes.memos.set(d.id, JSON.stringify(sanitizeMemoPayload(clean, uid)));
     return clean;
   });
 
@@ -1424,7 +1568,11 @@ export async function loadOrSeedCloudWorkspace(
     targetCompanies: compSnap.empty ? localSnapshot.targetCompanies : loadedCompanies,
     calendarEvents: calSnap.empty ? localSnapshot.calendarEvents : loadedCal,
     todos: todosSnap.empty ? localSnapshot.todos : loadedTodos,
-    memos: memosSnap.empty ? localSnapshot.memos : loadedMemos,
+    memos:
+      memosSnap.empty ||
+      (!alreadyMergedV14 && memosSnap.docs.every((d) => d.id === SYS_ENTRETIENS_MEMO_ID))
+        ? localSnapshot.memos
+        : loadedMemos,
   };
 
   if (settingsData) {
