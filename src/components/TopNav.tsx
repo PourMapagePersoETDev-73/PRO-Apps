@@ -136,19 +136,19 @@ export function TopNav({
         ref={navRef}
         className="sticky top-0 z-30 bg-[#0B192C] text-white border-b border-slate-800 shadow-sm"
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 lg:gap-6">
+        <div className="w-full px-3 sm:px-4 lg:px-5 h-16 flex items-center gap-2 lg:gap-4">
           {/* Zone 1: Brand Wordmark + Version + Date + MàJ */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleSelectRoute('launcher')}
-              className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 rounded cursor-pointer"
+              className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 rounded cursor-pointer"
             >
-              <span className="bg-white rounded-md px-2 sm:px-2.5 py-1 shadow-xs flex items-center">
+              <span className="bg-white rounded-md px-2 py-1 shadow-xs flex items-center">
                 <HotRunnerLogo size="sm" />
               </span>
               <span className="flex flex-col leading-tight">
-                <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100 flex items-center gap-1.5">
+                <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100 flex items-center gap-1">
                   <span className="hidden sm:inline">Suite Modules</span>
                   <span className="text-[11px] font-mono font-extrabold text-sky-400">
                     {APP_VERSION}
@@ -177,12 +177,15 @@ export function TopNav({
             </button>
           </div>
 
-          {/* Zone 2: Clean Pole-based navigation with dropdown menus */}
-          <nav aria-label="Navigation par pôles" className="hidden md:flex items-center gap-2 lg:gap-4">
+          {/* Zone 2: Clean Pole-based navigation aligned left */}
+          <nav
+            aria-label="Navigation par pôles"
+            className="hidden md:flex items-center gap-0.5 lg:gap-1 mr-auto min-w-0"
+          >
             <button
               type="button"
               onClick={() => handleSelectRoute('launcher')}
-              className={`relative px-2.5 py-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative px-2 xl:px-2.5 py-5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeRoute === 'launcher' ? 'text-white' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -201,7 +204,7 @@ export function TopNav({
                     type="button"
                     onClick={() => setOpenPole((prev) => (prev === pole.id ? null : pole.id))}
                     aria-expanded={isOpen}
-                    className={`relative inline-flex items-center gap-1 px-2.5 py-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isPoleActive || isOpen ? 'text-white' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -262,7 +265,7 @@ export function TopNav({
           </nav>
 
           {/* Zone 3: Automatic Cloud Sync + Quick Search + Primary Action */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             {cloudUserEmail ? (
               <div className="relative">
                 <button
@@ -273,7 +276,7 @@ export function TopNav({
                   }}
                   aria-expanded={cloudMenuOpen}
                   title={`Connecté : ${cloudUserEmail} · Synchronisation Cloud automatique active`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     cloudSyncStatus === 'error'
                       ? 'bg-red-900/50 text-red-200 border-red-700 hover:bg-red-800/60'
                       : cloudSyncStatus === 'syncing'
@@ -378,7 +381,7 @@ export function TopNav({
                   type="button"
                   onClick={onCloudSignIn}
                   title="Connecter votre compte Google pour activer la sauvegarde Cloud automatique"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-amber-200 bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-amber-200 bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <CloudOff className="w-3.5 h-3.5 text-amber-300" />
                   <span className="hidden sm:inline">Sync Cloud</span>
@@ -390,11 +393,11 @@ export function TopNav({
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Rechercher un module"
-              className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-sky-400" />
-              <span className="hidden lg:inline">Rechercher…</span>
-              <kbd className="hidden xl:inline text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">
+              <span className="hidden md:inline">Rechercher…</span>
+              <kbd className="hidden 2xl:inline text-[10px] font-mono text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">
                 Ctrl+K
               </kbd>
             </button>
@@ -402,10 +405,12 @@ export function TopNav({
             <button
               type="button"
               onClick={onOpenAddApp}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 cursor-pointer"
+              title="Ajouter un module"
+              className="inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Ajouter un module</span>
+              <span className="hidden 2xl:inline">Ajouter un module</span>
+              <span className="hidden sm:inline 2xl:hidden">Module</span>
               <span className="sm:hidden">Ajouter</span>
             </button>
           </div>
