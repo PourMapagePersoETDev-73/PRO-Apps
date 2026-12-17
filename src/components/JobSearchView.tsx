@@ -38,6 +38,7 @@ import {
   XCircle,
   Phone,
 } from 'lucide-react';
+import handBallActionImg from '../assets/hand-ball-action.png?inline';
 import { ENGINEERING_SITUATIONS } from '../data/cvProfileData';
 import {
   addDaysIso,
@@ -115,6 +116,34 @@ function formatScore(score: number): string {
 function formatShortDate(iso: string): string {
   if (!iso || iso.length < 10) return iso;
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+function formatCardNextStepCompact(
+  label: string,
+  detail: string,
+  entreprise: string
+): string {
+  const escapedCompany = entreprise.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripCompany = (text: string) =>
+    escapedCompany
+      ? text
+          .replace(new RegExp(`\\s*\\(?${escapedCompany}\\)?`, 'gi'), '')
+          .replace(/\s{2,}/g, ' ')
+          .trim()
+      : text.trim();
+
+  const shortLabel = stripCompany(label)
+    .replace(/^Préparer\s*&\s*envoyer candidature$/i, 'À préparer & envoyer')
+    .replace(/^Relancer$/i, 'Relance');
+
+  const shortDetail = stripCompany(detail)
+    .replace(/^Prévues?\s+/i, '')
+    .replace(/\s+(?:apr\.-midi|matin)\b/gi, '')
+    .replace(/(\d{2}\/\d{2})\/\d{4}/g, '$1')
+    .replace(/\s*—\s*à passer en Attente retour/gi, ' · à valider');
+
+  if (!shortDetail) return shortLabel;
+  return `${shortLabel} · ${shortDetail}`;
 }
 
 function sanitizeExternalUrl(raw: string): string {
@@ -2231,9 +2260,9 @@ export function JobSearchView({
                             className="w-10 h-10 rounded-full border-2 border-sky-600 bg-white overflow-hidden inline-flex items-center justify-center shadow-xs shrink-0"
                           >
                             <img
-                              src={`${import.meta.env.BASE_URL}assets/aistudio/image_c267dd87.png`}
+                              src={handBallActionImg}
                               alt="À moi de jouer"
-                              className="w-full h-full object-cover object-top"
+                              className="w-full h-full object-contain p-0.5"
                             />
                           </span>
                         )}
@@ -2272,8 +2301,8 @@ export function JobSearchView({
 
                     {/* Footer Row 1: Phase + Standby Checkbox/Date + Next Step Alarm (No Overlap) */}
                     <div className="mt-3 pt-2.5 border-t border-slate-200 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-3 min-w-0">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                           <div
                             className={`text-xs font-extrabold inline-flex items-center gap-1 ${phase.toneClass}`}
                           >
@@ -2362,30 +2391,37 @@ export function JobSearchView({
                         </div>
 
                         {nextStep && (
-                          <div
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-md max-w-full ${
-                              nextStep.level === 'urgent' || nextStep.kind === 'relance'
-                                ? 'bg-amber-100 text-amber-950 border border-amber-400'
-                                : nextStep.kind === 'standby'
-                                ? 'bg-violet-100 text-violet-950 border border-violet-300'
-                                : nextStep.kind === 'waiting'
-                                ? 'bg-amber-50/70 text-amber-900 border border-amber-200'
-                                : nextStep.level === 'soon' ||
-                                  nextStep.level === 'planned'
-                                ? 'bg-sky-100 text-sky-950 border border-sky-300'
-                                : /relance effectuée/i.test(nextStep.label)
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                : 'bg-slate-100 text-slate-600 border border-slate-200'
-                            }`}
-                          >
-                            {nextStep.kind === 'waiting' ? (
-                              <Hourglass className="w-3 h-3 shrink-0 text-amber-600" />
-                            ) : (
-                              <Bell className="w-3 h-3 shrink-0" />
-                            )}
-                            <span className="truncate">
-                              {nextStep.label} · {nextStep.detail}
-                            </span>
+                          <div className="ml-auto shrink-0 max-w-[46%] sm:max-w-[300px] flex justify-end">
+                            <div
+                              title={`${nextStep.label} · ${nextStep.detail}`}
+                              className={`inline-flex items-start gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-md leading-snug text-left ${
+                                nextStep.level === 'urgent' || nextStep.kind === 'relance'
+                                  ? 'bg-amber-100 text-amber-950 border border-amber-400'
+                                  : nextStep.kind === 'standby'
+                                  ? 'bg-violet-100 text-violet-950 border border-violet-300'
+                                  : nextStep.kind === 'waiting'
+                                  ? 'bg-amber-50/70 text-amber-900 border border-amber-200'
+                                  : nextStep.level === 'soon' ||
+                                    nextStep.level === 'planned'
+                                  ? 'bg-sky-100 text-sky-950 border border-sky-300'
+                                  : /relance effectuée/i.test(nextStep.label)
+                                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                              }`}
+                            >
+                              {nextStep.kind === 'waiting' ? (
+                                <Hourglass className="w-3 h-3 shrink-0 mt-0.5 text-amber-600" />
+                              ) : (
+                                <Bell className="w-3 h-3 shrink-0 mt-0.5" />
+                              )}
+                              <span className="line-clamp-2">
+                                {formatCardNextStepCompact(
+                                  nextStep.label,
+                                  nextStep.detail,
+                                  job.entreprise
+                                )}
+                              </span>
+                            </div>
                           </div>
                         )}
                       </div>

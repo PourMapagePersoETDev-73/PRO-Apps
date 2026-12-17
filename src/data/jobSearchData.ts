@@ -378,17 +378,20 @@ export function getEffectiveNextStep(
     const timePart = activeInterview.time
       ? ` à ${activeInterview.time}`
       : ' · heure à préciser';
-    const hasLoc = Boolean(activeInterview.locationOrLink.trim());
-    const locIsUrl = /^https?:\/\//i.test(activeInterview.locationOrLink.trim());
+    const locTrimmed = activeInterview.locationOrLink.trim();
+    const hasLoc =
+      Boolean(locTrimmed) &&
+      locTrimmed.toLowerCase() !== activeInterview.mode.toLowerCase();
+    const locIsUrl = /^https?:\/\//i.test(locTrimmed);
     const locPart = hasLoc
       ? locIsUrl
         ? ' · lien visio OK'
-        : ` · ${activeInterview.locationOrLink.trim()}`
-      : activeInterview.mode === 'Visio'
+        : ` · ${locTrimmed}`
+      : !locTrimmed && activeInterview.mode === 'Visio'
       ? ' · lien visio à préciser'
-      : activeInterview.mode === 'Présentiel'
+      : !locTrimmed && activeInterview.mode === 'Présentiel'
       ? ' · lieu à préciser'
-      : activeInterview.mode === 'À confirmer'
+      : !locTrimmed && activeInterview.mode === 'À confirmer'
       ? ' · lieu/lien à préciser'
       : '';
 
@@ -400,7 +403,7 @@ export function getEffectiveNextStep(
           : days === 1
           ? `Demain (${formatFrDate(activeInterview.date)})`
           : days !== null && days < 0
-          ? `Passé (${formatFrDate(activeInterview.date)}) — à passer en Attente retour ou Effectué`
+          ? `Passé (${formatFrDate(activeInterview.date)}) — à passer en Attente retour`
           : `Le ${formatFrDate(activeInterview.date)} (dans ${days} j)`;
       return {
         kind: 'interview',
