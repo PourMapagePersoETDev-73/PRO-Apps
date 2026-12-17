@@ -303,27 +303,32 @@ export function UnifiedCalendarView({
           r.contacts ? `Avec : ${r.contacts}` : '',
           r.notes || '',
         ].filter(Boolean);
+        const isRoundDone = r.status === 'Effectué' || r.status === 'Attente retour';
         merged.push({
           id: `job-int-${j.id}-${r.id}`,
           title: `Entretien ${r.round}${effectiveInterviews.length > 1 ? `/${effectiveInterviews.length}` : ''} (${r.mode}) · ${j.entreprise}`,
           date: r.date,
           time: r.time || undefined,
           category: 'emploi',
-          done: r.status === 'Effectué',
+          done: isRoundDone,
           sourceUrl: isVisioUrl ? locTrimmed : undefined,
           linkedJobId: j.id,
           isSystemSynced: true,
-          priority: r.status === 'Effectué' ? 'low' : 'high',
+          priority: isRoundDone ? 'low' : 'high',
           description: `${modeText.replace(/^ · /, '')} · ${descParts.join(' · ')}`,
         });
       }
       const isStalePreSendStep =
         Boolean(j.dateEnvoi) &&
         /préparer\s*&\s*envoyer/i.test(j.prochaineEtapeLabel || '');
+      const isStalePreInterviewRelance =
+        effectiveInterviews.length > 0 &&
+        /^(relancer|suivi\s+relance)\b/i.test(j.prochaineEtapeLabel || '');
       if (
         j.prochaineEtapeDate &&
         j.prochaineEtapeDate !== effectiveRelanceDate &&
-        !isStalePreSendStep
+        !isStalePreSendStep &&
+        !isStalePreInterviewRelance
       ) {
         merged.push({
           id: `job-step-${j.id}`,

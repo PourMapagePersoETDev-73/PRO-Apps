@@ -16,10 +16,12 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Filter,
+  Hourglass,
   Link2,
   Loader2,
   Mail,
   MapPin,
+  MessageSquareText,
   PauseCircle,
   Plus,
   RotateCcw,
@@ -50,6 +52,7 @@ import {
   getEffectiveNextStep,
   getIsoWeekday,
   getJobFollowUpAlert,
+  getJobTurnState,
   getNextActiveInterview,
   getRelanceTimeSlot,
   isJobClosedStatus,
@@ -171,6 +174,9 @@ function getApplicationPhaseSummary(
   if (job.statut === 'Entretien' || effectiveRounds.length > 0 || job.dateEntretien) {
     const countLabel =
       effectiveRounds.length > 1 ? `Entretiens (${effectiveRounds.length} tours)` : 'Entretien';
+    const lastCompletedOrAwaiting = [...effectiveRounds]
+      .reverse()
+      .find((r) => r.status === 'Attente retour' || r.status === 'Effectué');
     const subParts: string[] = [];
     if (nextInt) {
       subParts.push(
@@ -178,6 +184,15 @@ function getApplicationPhaseSummary(
       );
       if (nextInt.time) subParts.push(nextInt.time);
       if (nextInt.mode && nextInt.mode !== 'À confirmer') subParts.push(nextInt.mode);
+    } else if (lastCompletedOrAwaiting) {
+      const dateStr = lastCompletedOrAwaiting.date
+        ? ` (${formatShortDate(lastCompletedOrAwaiting.date)})`
+        : '';
+      subParts.push(
+        lastCompletedOrAwaiting.status === 'Attente retour'
+          ? `Tour ${lastCompletedOrAwaiting.round} fait${dateStr} · en attente de retour`
+          : `Tour ${lastCompletedOrAwaiting.round} effectué${dateStr}`
+      );
     } else if (job.dateEntretien) {
       subParts.push(`Prévu le ${formatShortDate(job.dateEntretien)}`);
     } else {
@@ -759,10 +774,21 @@ export function JobSearchView({
         ? 'Envoyée'
         : 'À postuler'
       : job.statut;
+    const hasPlannedRound = normalizedRounds.some((r) => r.status === 'Planifié');
+    const hasCompletedOrAwaiting = normalizedRounds.some(
+      (r) => r.status === 'Effectué' || r.status === 'Attente retour'
+    );
+    const clearStaleRelanceStep =
+      !hasPlannedRound &&
+      hasCompletedOrAwaiting &&
+      /^(relancer|suivi\s+relance)\b/i.test(job.prochaineEtapeLabel || '');
     updateJob(job.id, {
       entretiens: normalizedRounds,
       dateEntretien: primaryDate,
       statut: nextStatut,
+      ...(clearStaleRelanceStep
+        ? { prochaineEtapeDate: '', prochaineEtapeLabel: '' }
+        : {}),
     });
   };
 
@@ -1953,6 +1979,7 @@ export function JobSearchView({
                 const rankNum = idx + 1;
                 const isSelected = selectedJob?.id === job.id;
                 const nextStep = getEffectiveNextStep(job, todayIso);
+                const turnState = getJobTurnState(job, todayIso);
                 const phase = getApplicationPhaseSummary(job, todayIso);
                 const isIgnored = isJobIgnoredStatus(job.statut);
                 const isStandby = isJobStandbyStatus(job.statut);
@@ -1977,7 +2004,9 @@ export function JobSearchView({
                 const entretienDone =
                   effectiveInterviews.length > 0 &&
                   !nextActiveInt &&
-                  effectiveInterviews.some((r) => r.status === 'Effectué');
+                  effectiveInterviews.some(
+                    (r) => r.status === 'Effectué' || r.status === 'Attente retour'
+                  );
                 const merciDone =
                   Boolean(job.dateRemerciement) && job.dateRemerciement <= todayIso;
 
@@ -2171,34 +2200,72 @@ export function JobSearchView({
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0 space-y-1">
-                        <span
-                          className={`text-base font-extrabold tabular-nums ${
-                            job.scoreSur10 >= 8.5
-                              ? 'text-emerald-700'
-                              : job.scoreSur10 >= 7
-                              ? 'text-sky-700'
-                              : job.scoreSur10 >= 5
-                              ? 'text-indigo-700'
-                              : 'text-slate-500'
-                          }`}
-                        >
-                          {formatScore(job.scoreSur10)}
-                          <span className="text-[11px] font-semibold text-slate-400"> /10</span>
-                        </span>
-                        <div className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden ml-auto">
-                          <div
-                            className={`h-full rounded-full ${
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {turnState.turn === 'waiting' && (
+                          <span
+                            title={turnState.label}
+                            aria-label={turnState.label}
+                            className="w-10 h-10 rounded-full border-2 border-amber-500 bg-white inline-flex items-center justify-center shadow-xs shrink-0"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="w-5 h-5 text-amber-600"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M5 3h14" />
+                              <path d="M5 21h14" />
+                              <path d="M7 3v3.5c0 2.2 2 4 5 5.5-3 1.5-5 3.3-5 5.5V21" />
+                              <path d="M17 3v3.5c0 2.2-2 4-5 5.5 3 1.5 5 3.3 5 5.5V21" />
+                              <path d="M9.5 18.5h5L12 16l-2.5 2.5z" fill="currentColor" stroke="none" />
+                            </svg>
+                          </span>
+                        )}
+                        {turnState.turn === 'user' && (
+                          <span
+                            title={turnState.label}
+                            aria-label={turnState.label}
+                            className="w-10 h-10 rounded-full border-2 border-sky-600 bg-white overflow-hidden inline-flex items-center justify-center shadow-xs shrink-0"
+                          >
+                            <img
+                              src={`${import.meta.env.BASE_URL}assets/aistudio/image_c267dd87.png`}
+                              alt="À moi de jouer"
+                              className="w-full h-full object-cover object-top"
+                            />
+                          </span>
+                        )}
+                        <div className="text-right shrink-0 space-y-1">
+                          <span
+                            className={`text-base font-extrabold tabular-nums ${
                               job.scoreSur10 >= 8.5
-                                ? 'bg-emerald-600'
+                                ? 'text-emerald-700'
                                 : job.scoreSur10 >= 7
-                                ? 'bg-sky-600'
+                                ? 'text-sky-700'
                                 : job.scoreSur10 >= 5
-                                ? 'bg-indigo-500'
-                                : 'bg-slate-400'
+                                ? 'text-indigo-700'
+                                : 'text-slate-500'
                             }`}
-                            style={{ width: `${Math.min(100, job.scoreSur10 * 10)}%` }}
-                          />
+                          >
+                            {formatScore(job.scoreSur10)}
+                            <span className="text-[11px] font-semibold text-slate-400"> /10</span>
+                          </span>
+                          <div className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden ml-auto">
+                            <div
+                              className={`h-full rounded-full ${
+                                job.scoreSur10 >= 8.5
+                                  ? 'bg-emerald-600'
+                                  : job.scoreSur10 >= 7
+                                  ? 'bg-sky-600'
+                                  : job.scoreSur10 >= 5
+                                  ? 'bg-indigo-500'
+                                  : 'bg-slate-400'
+                              }`}
+                              style={{ width: `${Math.min(100, job.scoreSur10 * 10)}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2301,6 +2368,8 @@ export function JobSearchView({
                                 ? 'bg-amber-100 text-amber-950 border border-amber-400'
                                 : nextStep.kind === 'standby'
                                 ? 'bg-violet-100 text-violet-950 border border-violet-300'
+                                : nextStep.kind === 'waiting'
+                                ? 'bg-amber-50/70 text-amber-900 border border-amber-200'
                                 : nextStep.level === 'soon' ||
                                   nextStep.level === 'planned'
                                 ? 'bg-sky-100 text-sky-950 border border-sky-300'
@@ -2309,7 +2378,11 @@ export function JobSearchView({
                                 : 'bg-slate-100 text-slate-600 border border-slate-200'
                             }`}
                           >
-                            <Bell className="w-3 h-3 shrink-0" />
+                            {nextStep.kind === 'waiting' ? (
+                              <Hourglass className="w-3 h-3 shrink-0 text-amber-600" />
+                            ) : (
+                              <Bell className="w-3 h-3 shrink-0" />
+                            )}
                             <span className="truncate">
                               {nextStep.label} · {nextStep.detail}
                             </span>
@@ -2606,6 +2679,10 @@ export function JobSearchView({
                 {(() => {
                   const step = getEffectiveNextStep(selectedJob, todayIso);
                   if (!step) return null;
+                  const activeRoundForBtn =
+                    step.kind === 'interview'
+                      ? getNextActiveInterview(selectedJob, todayIso)
+                      : null;
                   return (
                     <div
                       className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
@@ -2613,6 +2690,8 @@ export function JobSearchView({
                           ? 'bg-amber-50 border-amber-300 text-amber-950'
                           : step.kind === 'standby'
                           ? 'bg-violet-50 border-violet-200 text-violet-950'
+                          : step.kind === 'waiting'
+                          ? 'bg-amber-50/50 border-amber-200 text-amber-950'
                           : step.level === 'soon'
                           ? 'bg-sky-50 border-sky-300 text-sky-950'
                           : step.level === 'none' && /relance effectuée/i.test(step.label)
@@ -2622,7 +2701,11 @@ export function JobSearchView({
                     >
                       <div className="space-y-0.5 min-w-0">
                         <p className="font-extrabold flex items-center gap-1.5">
-                          <Bell className="w-3.5 h-3.5 shrink-0" />
+                          {step.kind === 'waiting' ? (
+                            <Hourglass className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                          ) : (
+                            <Bell className="w-3.5 h-3.5 shrink-0" />
+                          )}
                           <span>Prochaine étape : {step.label}</span>
                         </p>
                         <p className="text-[11px] font-medium opacity-90">
@@ -2630,6 +2713,23 @@ export function JobSearchView({
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {activeRoundForBtn && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateInterviewRound(
+                                selectedJob,
+                                activeRoundForBtn.id,
+                                { status: 'Attente retour' }
+                              )
+                            }
+                            title="Passer cet entretien en « Attente retour » et retirer l’alerte d’entretien"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white rounded-md cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" />
+                            Fait · Attente retour
+                          </button>
+                        )}
                         {step.kind === 'relance' && step.isSuggestedDate && step.date && (
                           <button
                             type="button"
@@ -3077,117 +3177,158 @@ export function JobSearchView({
                     </div>
 
                     {/* 2. Relance */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-t border-slate-100">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-700 shrink-0">
-                          2. Relance
-                        </span>
-                        {selectedJob.dateRelance && (
-                          <span
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                              isJobRelanceDone(selectedJob, todayIso)
-                                ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                                : 'text-amber-900 bg-amber-50 border-amber-300'
-                            }`}
-                          >
-                            {isJobRelanceDone(selectedJob, todayIso)
-                              ? 'Effectuée'
-                              : selectedJob.dateRelance < todayIso
-                              ? 'En retard'
-                              : `${getRelanceTimeSlot(selectedJob.dateRelance).shortDay} ${getRelanceTimeSlot(selectedJob.dateRelance).slotLabel}`.trim()}
+                    <div className="py-1.5 border-t border-slate-100 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-700 shrink-0">
+                            2. Relance
                           </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
-                        <input
-                          type="date"
-                          value={selectedJob.dateRelance}
-                          onChange={(e) => {
-                            const rawVal = e.target.value;
-                            const wd = rawVal ? getIsoWeekday(rawVal) : null;
-                            const shouldClampWeekend = Boolean(
-                              rawVal && rawVal > todayIso && (wd === 0 || wd === 6)
-                            );
-                            const val = shouldClampWeekend
-                              ? clampToRelanceWorkday(rawVal)
-                              : rawVal;
-                            if (shouldClampWeekend) {
-                              setSavedNotice(
-                                'Week-end décalé au lundi après-midi (relances uniquement du lundi après-midi au vendredi matin).'
+                          {selectedJob.dateRelance && (
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                                isJobRelanceDone(selectedJob, todayIso)
+                                  ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                                  : 'text-amber-900 bg-amber-50 border-amber-300'
+                              }`}
+                            >
+                              {isJobRelanceDone(selectedJob, todayIso)
+                                ? 'Effectuée'
+                                : selectedJob.dateRelance < todayIso
+                                ? 'En retard'
+                                : `${getRelanceTimeSlot(selectedJob.dateRelance).shortDay} ${getRelanceTimeSlot(selectedJob.dateRelance).slotLabel}`.trim()}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end">
+                          <input
+                            type="date"
+                            value={selectedJob.dateRelance}
+                            onChange={(e) => {
+                              const rawVal = e.target.value;
+                              const wd = rawVal ? getIsoWeekday(rawVal) : null;
+                              const shouldClampWeekend = Boolean(
+                                rawVal && rawVal > todayIso && (wd === 0 || wd === 6)
                               );
-                            }
-                            const wasDone = isJobRelanceDone(selectedJob, todayIso);
-                            updateJob(selectedJob.id, {
-                              dateRelance: val,
-                              prochaineEtapeDate: val
-                                ? wasDone
-                                  ? computeAutoRelanceDate(val, 7)
-                                  : val
-                                : selectedJob.prochaineEtapeDate,
-                              prochaineEtapeLabel: val
-                                ? wasDone
-                                  ? `Suivi relance ${selectedJob.entreprise}`
-                                  : `Relancer ${selectedJob.entreprise}`
-                                : selectedJob.prochaineEtapeLabel,
-                            });
-                          }}
-                          className="px-2 py-1 font-mono border border-slate-300 rounded-md bg-white"
-                        />
-                        {selectedJob.dateRelance && (
-                          <label
-                            title="Cocher si la relance a bien été envoyée à cette date (conserve la date saisie et passe le jalon au vert)"
-                            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded border cursor-pointer select-none ${
-                              isJobRelanceDone(selectedJob, todayIso)
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                                : 'bg-white border-slate-300 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isJobRelanceDone(selectedJob, todayIso)}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  handleMarkRelanceDoneOnDate(
-                                    selectedJob,
-                                    selectedJob.dateRelance
-                                  );
-                                } else {
-                                  handleUnmarkRelanceDone(selectedJob);
-                                }
-                              }}
-                              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                            />
-                            Faite
-                          </label>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const target = computeAutoRelanceDate(
-                              selectedJob.dateEnvoi || todayIso,
-                              7
-                            );
-                            updateJob(selectedJob.id, {
-                              dateRelance: target,
-                              prochaineEtapeDate: target,
-                              prochaineEtapeLabel: `Relancer ${selectedJob.entreprise}`,
-                            });
-                          }}
-                          title="Calculer +7j ouvrés (lundi après-midi → vendredi matin)"
-                          className="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-700 rounded cursor-pointer"
-                        >
-                          +7j ouvré
-                        </button>
-                        {selectedJob.dateRelance && (
+                              const val = shouldClampWeekend
+                                ? clampToRelanceWorkday(rawVal)
+                                : rawVal;
+                              if (shouldClampWeekend) {
+                                setSavedNotice(
+                                  'Week-end décalé au lundi après-midi (relances uniquement du lundi après-midi au vendredi matin).'
+                                );
+                              }
+                              const wasDone = isJobRelanceDone(selectedJob, todayIso);
+                              updateJob(selectedJob.id, {
+                                dateRelance: val,
+                                prochaineEtapeDate: val
+                                  ? wasDone
+                                    ? computeAutoRelanceDate(val, 7)
+                                    : val
+                                  : selectedJob.prochaineEtapeDate,
+                                prochaineEtapeLabel: val
+                                  ? wasDone
+                                    ? `Suivi relance ${selectedJob.entreprise}`
+                                    : `Relancer ${selectedJob.entreprise}`
+                                  : selectedJob.prochaineEtapeLabel,
+                              });
+                            }}
+                            className="px-2 py-1 font-mono border border-slate-300 rounded-md bg-white"
+                          />
+                          {selectedJob.dateRelance && (
+                            <label
+                              title="Cocher si la relance a bien été envoyée à cette date (conserve la date saisie et passe le jalon au vert)"
+                              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded border cursor-pointer select-none ${
+                                isJobRelanceDone(selectedJob, todayIso)
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                  : 'bg-white border-slate-300 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isJobRelanceDone(selectedJob, todayIso)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    handleMarkRelanceDoneOnDate(
+                                      selectedJob,
+                                      selectedJob.dateRelance
+                                    );
+                                  } else {
+                                    handleUnmarkRelanceDone(selectedJob);
+                                  }
+                                }}
+                                className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                              />
+                              Faite
+                            </label>
+                          )}
                           <button
                             type="button"
-                            onClick={() => updateJob(selectedJob.id, { dateRelance: '' })}
-                            title="Effacer la date de relance"
-                            className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                            onClick={() => {
+                              const target = computeAutoRelanceDate(
+                                selectedJob.dateEnvoi || todayIso,
+                                7
+                              );
+                              updateJob(selectedJob.id, {
+                                dateRelance: target,
+                                prochaineEtapeDate: target,
+                                prochaineEtapeLabel: `Relancer ${selectedJob.entreprise}`,
+                              });
+                            }}
+                            title="Calculer +7j ouvrés (lundi après-midi → vendredi matin)"
+                            className="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-700 rounded cursor-pointer"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            +7j ouvré
                           </button>
-                        )}
+                          {selectedJob.dateRelance && (
+                            <button
+                              type="button"
+                              onClick={() => updateJob(selectedJob.id, { dateRelance: '' })}
+                              title="Effacer la date de relance"
+                              className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Zone commentaire relance (visible uniquement dans le développé à droite) */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                            <MessageSquareText className="w-3.5 h-3.5 text-sky-600" />
+                            Comment j’ai relancé (canal & résumé)
+                          </label>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {['LinkedIn', 'Téléphone', 'Email', 'Sur place'].map((canal) => (
+                              <button
+                                key={canal}
+                                type="button"
+                                onClick={() => {
+                                  const current = (selectedJob.relanceDetails || '').trim();
+                                  const nextVal = !current
+                                    ? `${canal} : `
+                                    : current.toLowerCase().includes(canal.toLowerCase())
+                                    ? current
+                                    : `${canal} · ${current}`;
+                                  updateJob(selectedJob.id, { relanceDetails: nextVal });
+                                }}
+                                className="px-1.5 py-0.5 text-[10px] font-bold bg-white hover:bg-sky-50 text-slate-700 border border-slate-300 rounded cursor-pointer"
+                              >
+                                + {canal}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          value={selectedJob.relanceDetails || ''}
+                          onChange={(e) =>
+                            updateJob(selectedJob.id, { relanceDetails: e.target.value })
+                          }
+                          placeholder="Ex: Message LinkedIn au responsable prod, appel accueil à 10h, email de suivi..."
+                          className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:border-sky-500"
+                        />
                       </div>
                     </div>
 
@@ -3242,14 +3383,16 @@ export function JobSearchView({
                                     className={`rounded-lg border p-2.5 space-y-2 ${
                                       r.status === 'Annulé'
                                         ? 'bg-slate-100/80 border-slate-200 opacity-65'
+                                        : r.status === 'Attente retour'
+                                        ? 'bg-amber-50/60 border-amber-200'
                                         : r.status === 'Effectué'
                                         ? 'bg-emerald-50/50 border-emerald-200'
                                         : 'bg-sky-50/50 border-sky-200'
                                     }`}
                                   >
-                                    {/* Row 1: Tour + Mode + Statut + Delete */}
+                                    {/* Row 1: Tour + Mode + Statut + 1-click Attente retour + Delete */}
                                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                      <div className="flex items-center gap-1.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-900 text-white">
                                           {r.mode === 'Visio' ? (
                                             <Video className="w-3 h-3" />
@@ -3283,7 +3426,9 @@ export function JobSearchView({
                                             })
                                           }
                                           className={`px-2 py-1 text-[11px] font-bold border rounded ${
-                                            r.status === 'Effectué'
+                                            r.status === 'Attente retour'
+                                              ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                              : r.status === 'Effectué'
                                               ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
                                               : r.status === 'Annulé'
                                               ? 'bg-slate-100 border-slate-300 text-slate-600'
@@ -3296,6 +3441,21 @@ export function JobSearchView({
                                             </option>
                                           ))}
                                         </select>
+                                        {r.status === 'Planifié' && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleUpdateInterviewRound(selectedJob, r.id, {
+                                                status: 'Attente retour',
+                                              })
+                                            }
+                                            title="Passer cet entretien en « Attente retour » sans avoir à créer un Tour 2"
+                                            className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded cursor-pointer"
+                                          >
+                                            <Hourglass className="w-3 h-3" />
+                                            Fait · Attente retour
+                                          </button>
+                                        )}
                                       </div>
                                       <button
                                         type="button"
@@ -3308,6 +3468,15 @@ export function JobSearchView({
                                         <X className="w-3.5 h-3.5" />
                                       </button>
                                     </div>
+
+                                    {r.status === 'Attente retour' && (
+                                      <div className="text-[11px] font-medium text-amber-900 bg-amber-100/70 border border-amber-200 rounded px-2 py-1 flex items-center gap-1.5">
+                                        <Hourglass className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                                        <span>
+                                          Entretien effectué · en attente de retour entreprise (aucune alerte entretien active ; ajoutez un Tour {rounds.length + 1} uniquement si un suivant est confirmé).
+                                        </span>
+                                      </div>
+                                    )}
 
                                     {/* Row 2: Date + Heure (facultative) */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">

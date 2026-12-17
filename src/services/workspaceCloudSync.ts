@@ -171,6 +171,7 @@ const VALID_INTERVIEW_MODES = new Set<JobInterviewMode>([
 const VALID_INTERVIEW_STATUSES = new Set<JobInterviewStatus>([
   'Planifié',
   'Effectué',
+  'Attente retour',
   'Annulé',
 ]);
 
@@ -207,6 +208,11 @@ function sanitizeInterviewRounds(raw: unknown): JobInterviewRound[] {
 }
 
 const SYS_ENTRETIENS_MEMO_ID = 'sys_job_entretiens_v1';
+const SYS_JOB_META_MEMO_ID = 'sys_job_meta_v1';
+
+interface SysJobMetaEntry {
+  relanceDetails?: string;
+}
 
 function serializeEntretiensMapSafely(
   map: Record<string, JobInterviewRound[]>,
@@ -248,34 +254,70 @@ function serializeEntretiensMapSafely(
   return JSON.stringify(minimal);
 }
 
+function serializeJobMetaMapSafely(
+  map: Record<string, SysJobMetaEntry>,
+  maxBytes = 7800
+): string {
+  const rawJson = JSON.stringify(map);
+  if (utf8Encoder.encode(rawJson).length <= maxBytes) {
+    return rawJson;
+  }
+  const compact: Record<string, SysJobMetaEntry> = {};
+  for (const [jobId, meta] of Object.entries(map)) {
+    const rd = meta.relanceDetails ? clampStr(meta.relanceDetails, 180) : undefined;
+    if (!rd) continue;
+    const candidate = { ...compact, [jobId]: { relanceDetails: rd } };
+    if (utf8Encoder.encode(JSON.stringify(candidate)).length > maxBytes) {
+      break;
+    }
+    compact[jobId] = candidate[jobId];
+  }
+  return JSON.stringify(compact);
+}
+
 function buildCloudMemosWithEntretiens(
   memos: QuickMemoNote[],
   jobOffers: JobApplicationRecord[]
 ): QuickMemoNote[] {
-  const userMemos = memos.filter(
-    (m) => toFirestoreDocId(m.id, 'memo') !== SYS_ENTRETIENS_MEMO_ID
-  );
+  const userMemos = memos.filter((m) => {
+    const docId = toFirestoreDocId(m.id, 'memo');
+    return docId !== SYS_ENTRETIENS_MEMO_ID && docId !== SYS_JOB_META_MEMO_ID;
+  });
   const entretiensMap: Record<string, JobInterviewRound[]> = {};
+  const jobMetaMap: Record<string, SysJobMetaEntry> = {};
   for (const job of jobOffers) {
+    const docId = toFirestoreDocId(job.id, 'job');
     const cleanRounds = sanitizeInterviewRounds(job.entretiens);
     if (cleanRounds.length > 0) {
-      entretiensMap[toFirestoreDocId(job.id, 'job')] = cleanRounds;
+      entretiensMap[docId] = cleanRounds;
+    }
+    const relanceDetails = clampStr(job.relanceDetails, 400).trim();
+    if (relanceDetails) {
+      jobMetaMap[docId] = { relanceDetails };
     }
   }
-  if (Object.keys(entretiensMap).length === 0) {
-    return userMemos;
-  }
-  return [
-    ...userMemos,
-    {
+  const result = [...userMemos];
+  if (Object.keys(entretiensMap).length > 0) {
+    result.push({
       id: SYS_ENTRETIENS_MEMO_ID,
       title: '__sys_job_entretiens_v1__',
       content: serializeEntretiensMapSafely(entretiensMap),
       category: 'emploi',
       pinned: false,
       updatedAt: '2026-12-16T00:00:00.000Z',
-    },
-  ];
+    });
+  }
+  if (Object.keys(jobMetaMap).length > 0) {
+    result.push({
+      id: SYS_JOB_META_MEMO_ID,
+      title: '__sys_job_meta_v1__',
+      content: serializeJobMetaMapSafely(jobMetaMap),
+      category: 'emploi',
+      pinned: false,
+      updatedAt: '2026-12-17T00:00:00.000Z',
+    });
+  }
+  return result;
 }
 
 function sanitizeJobPayload(job: JobApplicationRecord, uid: string) {
@@ -1355,6 +1397,7 @@ export async function loadOrSeedCloudWorkspace(
   }
 
   const sysEntretiensMap: Record<string, JobInterviewRound[]> = {};
+  const sysJobMetaMap: Record<string, SysJobMetaEntry> = {};
   const loadedMemos: QuickMemoNote[] = [];
   for (const d of memosSnap.docs) {
     const raw = d.data();
@@ -1384,6 +1427,27 @@ export async function loadOrSeedCloudWorkspace(
       }
       continue;
     }
+    if (d.id === SYS_JOB_META_MEMO_ID && typeof raw.content === 'string') {
+      try {
+        const parsed = JSON.parse(raw.content) as Record<string, unknown>;
+        if (parsed && typeof parsed === 'object') {
+          for (const [jobDocId, metaVal] of Object.entries(parsed)) {
+            if (metaVal && typeof metaVal === 'object') {
+              const rd = clampStr(
+                (metaVal as Record<string, unknown>).relanceDetails,
+                400
+              ).trim();
+              if (rd) {
+                sysJobMetaMap[jobDocId] = { relanceDetails: rd };
+              }
+            }
+          }
+        }
+      } catch {
+        // ignore malformed meta payload
+      }
+      continue;
+    }
     loadedMemos.push(clean);
   }
 
@@ -1395,9 +1459,11 @@ export async function loadOrSeedCloudWorkspace(
       ? sanitizeInterviewRounds(raw.entretiens)
       : [];
     const mergedRounds = rawRounds.length > 0 ? rawRounds : sysEntretiensMap[d.id] ?? [];
+    const metaRelanceDetails = sysJobMetaMap[d.id]?.relanceDetails;
     const clean: JobApplicationRecord = {
       ...stripped,
       entretiens: mergedRounds.length > 0 ? mergedRounds : undefined,
+      relanceDetails: metaRelanceDetails || stripped.relanceDetails || undefined,
     };
     hashes.jobs.set(d.id, JSON.stringify(sanitizeJobPayload(clean, uid)));
     return clean;
@@ -1537,6 +1603,7 @@ export async function loadOrSeedCloudWorkspace(
         dateParution: cloudJob.dateParution || localMatch.dateParution,
         dateEnvoi: cloudJob.dateEnvoi || localMatch.dateEnvoi,
         dateRelance: cloudJob.dateRelance || localMatch.dateRelance,
+        relanceDetails: cloudJob.relanceDetails || localMatch.relanceDetails,
         dateEntretien: cloudJob.dateEntretien || localMatch.dateEntretien,
         entretiens:
           cloudJob.entretiens && cloudJob.entretiens.length > 0
@@ -1570,7 +1637,10 @@ export async function loadOrSeedCloudWorkspace(
     todos: todosSnap.empty ? localSnapshot.todos : loadedTodos,
     memos:
       memosSnap.empty ||
-      (!alreadyMergedV14 && memosSnap.docs.every((d) => d.id === SYS_ENTRETIENS_MEMO_ID))
+      (!alreadyMergedV14 &&
+        memosSnap.docs.every(
+          (d) => d.id === SYS_ENTRETIENS_MEMO_ID || d.id === SYS_JOB_META_MEMO_ID
+        ))
         ? localSnapshot.memos
         : loadedMemos,
   };

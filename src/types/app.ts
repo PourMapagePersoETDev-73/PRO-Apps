@@ -346,7 +346,7 @@ export interface JobScoreBreakdown {
 }
 
 export type JobInterviewMode = 'Visio' | 'Téléphone' | 'Présentiel' | 'À confirmer';
-export type JobInterviewStatus = 'Planifié' | 'Effectué' | 'Annulé';
+export type JobInterviewStatus = 'Planifié' | 'Effectué' | 'Attente retour' | 'Annulé';
 
 export interface JobInterviewRound {
   id: string;
@@ -386,6 +386,7 @@ export interface JobApplicationRecord {
   contact: string;
   dateEnvoi: string; // YYYY-MM-DD
   dateRelance: string; // YYYY-MM-DD
+  relanceDetails?: string; // Comment a été faite la relance (LinkedIn, tél., email...)
   dateEntretien: string; // YYYY-MM-DD
   entretiens?: JobInterviewRound[];
   dateRemerciement: string; // YYYY-MM-DD

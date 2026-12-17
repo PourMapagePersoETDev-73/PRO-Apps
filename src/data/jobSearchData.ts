@@ -16,6 +16,7 @@ export const JOB_INTERVIEW_MODE_OPTIONS: JobInterviewMode[] = [
 
 export const JOB_INTERVIEW_STATUS_OPTIONS: JobInterviewStatus[] = [
   'Planifié',
+  'Attente retour',
   'Effectué',
   'Annulé',
 ];
@@ -75,13 +76,18 @@ export interface JobFollowUpAlert {
 }
 
 export interface EffectiveNextStep {
-  kind: 'interview' | 'relance' | 'standby' | 'apply' | 'custom';
+  kind: 'interview' | 'relance' | 'standby' | 'apply' | 'waiting' | 'custom';
   date: string;
   label: string;
   detail: string;
   isSuggestedDate: boolean;
   daysDiff: number | null;
   level: 'urgent' | 'soon' | 'planned' | 'none';
+}
+
+export interface JobTurnState {
+  turn: 'user' | 'waiting' | 'none';
+  label: string;
 }
 
 export function addDaysIso(isoDate: string, days: number): string {
@@ -394,7 +400,7 @@ export function getEffectiveNextStep(
           : days === 1
           ? `Demain (${formatFrDate(activeInterview.date)})`
           : days !== null && days < 0
-          ? `Passé (${formatFrDate(activeInterview.date)}) — à passer en Effectué`
+          ? `Passé (${formatFrDate(activeInterview.date)}) — à passer en Attente retour ou Effectué`
           : `Le ${formatFrDate(activeInterview.date)} (dans ${days} j)`;
       return {
         kind: 'interview',
@@ -418,6 +424,72 @@ export function getEffectiveNextStep(
     };
   }
 
+  // 1b. Entretien(s) effectué(s) ou en attente de retour (sans nouveau tour Planifié)
+  const completedOrAwaitingRounds = allRounds.filter(
+    (r) => r.status === 'Effectué' || r.status === 'Attente retour'
+  );
+  if (
+    completedOrAwaitingRounds.length > 0 ||
+    (job.statut === 'Entretien' && !activeInterview)
+  ) {
+    const latestRound =
+      completedOrAwaitingRounds[completedOrAwaitingRounds.length - 1];
+    const hasAwaiting = completedOrAwaitingRounds.some(
+      (r) => r.status === 'Attente retour'
+    );
+    const customLabel = (job.prochaineEtapeLabel || '').trim();
+    const isStalePreInterviewRelance = /^(relancer|suivi\s+relance)\b/i.test(
+      customLabel
+    );
+    if (job.prochaineEtapeDate && !isStalePreInterviewRelance) {
+      const days = diffDaysIso(todayIso, job.prochaineEtapeDate);
+      const windowDate = formatRelanceWindowDate(job.prochaineEtapeDate);
+      const isDue = days !== null && days <= 0;
+      return {
+        kind: isDue ? 'custom' : 'waiting',
+        date: job.prochaineEtapeDate,
+        label: customLabel || `Suivi post-entretien ${job.entreprise}`,
+        detail:
+          days !== null && days < 0
+            ? `Échéance dépassée de ${Math.abs(days)} j (${windowDate})`
+            : days === 0
+            ? `À faire AUJOURD’HUI (${windowDate})`
+            : days !== null && days <= 3
+            ? `Prévu ${windowDate} (dans ${days} j)`
+            : `Attente jusqu’au ${windowDate} (dans ${days} j)`,
+        isSuggestedDate: false,
+        daysDiff: days,
+        level:
+          days !== null && days <= 0
+            ? 'urgent'
+            : days !== null && days <= 3
+            ? 'soon'
+            : 'planned',
+      };
+    }
+    const roundNum = latestRound?.round || 1;
+    const roundDate = latestRound?.date || job.dateEntretien;
+    return {
+      kind: 'waiting',
+      date: '',
+      label: hasAwaiting
+        ? `Attente retour suite entretien ${roundNum}`
+        : job.dateRemerciement
+        ? `Entretien${
+            completedOrAwaitingRounds.length > 1
+              ? `s (${completedOrAwaitingRounds.length})`
+              : ` ${roundNum}`
+          } & merci faits`
+        : `Entretien ${roundNum} effectué`,
+      detail: roundDate
+        ? `Passé le ${formatFrDate(roundDate)} · en attente de retour entreprise`
+        : 'En attente de retour entreprise',
+      isSuggestedDate: false,
+      daysDiff: null,
+      level: 'none',
+    };
+  }
+
   // 2. Sent application -> Relance target (explicit or auto J+7 ouvré, lun. apr.-midi → ven. matin)
   const isSent =
     job.statut === 'Envoyée' ||
@@ -430,7 +502,7 @@ export function getEffectiveNextStep(
         const days = diffDaysIso(todayIso, job.prochaineEtapeDate);
         const windowDate = formatRelanceWindowDate(job.prochaineEtapeDate);
         return {
-          kind: 'custom',
+          kind: 'waiting',
           date: job.prochaineEtapeDate,
           label: job.prochaineEtapeLabel || `Suivi ${job.entreprise}`,
           detail:
@@ -442,16 +514,10 @@ export function getEffectiveNextStep(
           level: days !== null && days <= 3 ? 'soon' : 'planned',
         };
       }
-      const doneRoundCount = allRounds.filter((r) => r.status === 'Effectué').length;
       return {
-        kind: 'custom',
+        kind: 'waiting',
         date: '',
-        label:
-          doneRoundCount > 0 || job.dateEntretien
-            ? job.dateRemerciement
-              ? `Entretien${doneRoundCount > 1 ? `s (${doneRoundCount})` : ''} & merci effectués`
-              : `Entretien ${doneRoundCount > 0 ? doneRoundCount : 1} effectué · retour / Tour ${(doneRoundCount || 1) + 1}`
-            : `Relance effectuée (${formatFrDate(job.dateRelance)})`,
+        label: `Relance effectuée (${formatFrDate(job.dateRelance)})`,
         detail: 'En attente de retour entreprise',
         isSuggestedDate: false,
         daysDiff: null,
@@ -571,6 +637,140 @@ export function getJobFollowUpAlert(
     level: step.level,
     label: `${step.label} · ${step.detail}`,
     dueDate: step.date || undefined,
+  };
+}
+
+export function getJobTurnState(
+  job: JobApplicationRecord,
+  todayIso: string
+): JobTurnState {
+  if (isJobClosedStatus(job.statut) || isJobIgnoredStatus(job.statut)) {
+    return { turn: 'none', label: '' };
+  }
+
+  if (job.statut === 'Offre reçue') {
+    return {
+      turn: 'user',
+      label: 'À vous de jouer · Offre reçue à étudier / répondre',
+    };
+  }
+
+  if (isJobStandbyStatus(job.statut)) {
+    const rawReminder = job.dateRappelStandby || job.prochaineEtapeDate || '';
+    const reminderDate = rawReminder ? clampToRelanceWorkday(rawReminder) : '';
+    if (reminderDate && reminderDate <= todayIso) {
+      return {
+        turn: 'user',
+        label: `À vous de jouer · Rappel Standby arrivé (${formatFrDate(reminderDate)})`,
+      };
+    }
+    return {
+      turn: 'waiting',
+      label: reminderDate
+        ? `En attente · Standby jusqu’au ${formatFrDate(reminderDate)}`
+        : 'En attente · Candidature mise en Standby',
+    };
+  }
+
+  const allRounds = getEffectiveInterviews(job, todayIso).filter(
+    (r) => r.status !== 'Annulé'
+  );
+  const activeInterview = getNextActiveInterview(job, todayIso);
+  if (activeInterview) {
+    if (activeInterview.date && activeInterview.date < todayIso) {
+      return {
+        turn: 'user',
+        label: `À vous de jouer · Entretien ${activeInterview.round} passé à passer en Attente retour ou Effectué`,
+      };
+    }
+    if (activeInterview.date === todayIso) {
+      return {
+        turn: 'user',
+        label: `À vous de jouer · Entretien ${activeInterview.round} aujourd’hui`,
+      };
+    }
+    return {
+      turn: 'waiting',
+      label: activeInterview.date
+        ? `En attente · Entretien ${activeInterview.round} prévu le ${formatFrDate(activeInterview.date)}`
+        : `En attente · Date de l’entretien ${activeInterview.round} à confirmer`,
+    };
+  }
+
+  const completedOrAwaitingRounds = allRounds.filter(
+    (r) => r.status === 'Effectué' || r.status === 'Attente retour'
+  );
+  if (completedOrAwaitingRounds.length > 0 || job.statut === 'Entretien') {
+    const customLabel = (job.prochaineEtapeLabel || '').trim();
+    const isStalePreInterviewRelance = /^(relancer|suivi\s+relance)\b/i.test(
+      customLabel
+    );
+    if (
+      job.prochaineEtapeDate &&
+      !isStalePreInterviewRelance &&
+      job.prochaineEtapeDate <= todayIso
+    ) {
+      return {
+        turn: 'user',
+        label: `À vous de jouer · ${customLabel || 'Relance post-entretien à effectuer'}`,
+      };
+    }
+    return {
+      turn: 'waiting',
+      label:
+        job.prochaineEtapeDate && !isStalePreInterviewRelance
+          ? `En attente de retour entreprise · suivi prévu le ${formatFrDate(job.prochaineEtapeDate)}`
+          : 'En attente de retour entreprise suite à l’entretien',
+    };
+  }
+
+  const isSent =
+    job.statut === 'Envoyée' ||
+    job.statut === 'À relancer' ||
+    Boolean(job.dateEnvoi);
+  if (isSent) {
+    if (job.statut === 'À relancer') {
+      return {
+        turn: 'user',
+        label: 'À vous de jouer · Candidature à relancer',
+      };
+    }
+    if (isJobRelanceDone(job, todayIso)) {
+      if (job.prochaineEtapeDate && job.prochaineEtapeDate <= todayIso) {
+        return {
+          turn: 'user',
+          label: `À vous de jouer · ${job.prochaineEtapeLabel || 'Suivi relance arrivé à échéance'}`,
+        };
+      }
+      return {
+        turn: 'waiting',
+        label: 'En attente de réponse suite à votre candidature / relance',
+      };
+    }
+    const rawTarget =
+      job.dateRelance || (job.dateEnvoi ? computeAutoRelanceDate(job.dateEnvoi, 7) : '');
+    const targetRelance = rawTarget
+      ? rawTarget > todayIso
+        ? clampToRelanceWorkday(rawTarget)
+        : rawTarget
+      : '';
+    if (!targetRelance || targetRelance <= todayIso) {
+      return {
+        turn: 'user',
+        label: targetRelance
+          ? `À vous de jouer · Relance prévue (${formatFrDate(targetRelance)})`
+          : 'À vous de jouer · Date de relance à fixer',
+      };
+    }
+    return {
+      turn: 'waiting',
+      label: `En attente · Relance prévue le ${formatFrDate(targetRelance)}`,
+    };
+  }
+
+  return {
+    turn: 'user',
+    label: 'À vous de jouer · Candidature à préparer / envoyer',
   };
 }
 
