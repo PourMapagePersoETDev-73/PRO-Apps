@@ -1,6 +1,7 @@
-import type { BuiltinRouteId } from '../types/app';
+import type { BuiltinRouteId, LauncherAppItem } from '../types/app';
 
 export type AppPoleId = 'conception' | 'calculs' | 'methodes' | 'usine' | 'perso';
+export type LauncherDomainGroup = 'pro_perso' | 'pro_injection';
 
 export interface AppPoleGroup {
   id: AppPoleId;
@@ -169,4 +170,62 @@ export function getPoleForRoute(route?: BuiltinRouteId): AppPoleId | 'custom' {
     if (grp.routes.some((r) => r.route === route)) return grp.id;
   }
   return 'custom';
+}
+
+const PRO_PERSO_ROUTES = new Set<BuiltinRouteId>([
+  'cv-profile',
+  'job-tracker',
+  'unified-calendar',
+  'methodology',
+  'my-scope',
+  'planner',
+]);
+
+const COMPACT_SUMMARIES: Record<string, string> = {
+  'cv-profile': 'Parcours, KPIs et situations VAE',
+  'job-tracker': 'Classement /10, relances et offres',
+  'unified-calendar': 'Emploi, jardin, To-Do, widget PC',
+  methodology: 'Kraljic, ANOVA, AMDEC et flux',
+  'my-scope': 'Rôle transverse CAO vers ERP',
+  planner: 'Kanban et jalons projets techniques',
+  'interactive-product': 'Sélecteur buses A–D et gammes',
+  'nozzle-heating-bench': 'Colliers, THC et profil thermique',
+  'modeler-3d': 'Configurateur bloc et passerelle SW',
+  'injection-3d': 'Presse coupe et 5 buses',
+  dilatation: 'Calcul ΔL blocs et buses',
+  thermobar: 'Tenue Lamé 1200 bar @ 320 °C',
+  torque: 'Précharge filets bimatières VDI 2230',
+  bending: 'Effort max et flèche à chaud',
+  'lz-bending': 'Ratio L/Z et fuite frettage',
+  operations: 'Flux CN/EU, Trello et KPIs',
+  'safety-stock': 'Réservoir tampon et cadence presse',
+  'company-finance': 'Salaires, OPEX CNC et seuil',
+  'industry-40': 'Capteurs CNC, TRS et alertes',
+  company: 'Usine Méry, CNC et ROI',
+  'app-custom-clamping': 'Tonnage presse empreinte et pression',
+};
+
+export function getLauncherGroupForApp(app: LauncherAppItem): LauncherDomainGroup {
+  if (app.isBuiltin && app.builtinRoute && PRO_PERSO_ROUTES.has(app.builtinRoute)) {
+    return 'pro_perso';
+  }
+  if (!app.isBuiltin) {
+    if (app.id === 'app-custom-clamping') return 'pro_injection';
+    if (app.category === 'Ingénierie' || app.category === 'Calcul' || app.category === '3D & CAO') {
+      return 'pro_injection';
+    }
+    return 'pro_perso';
+  }
+  return 'pro_injection';
+}
+
+export function getCompactSummaryForApp(app: LauncherAppItem): string {
+  if (app.builtinRoute && COMPACT_SUMMARIES[app.builtinRoute]) {
+    return COMPACT_SUMMARIES[app.builtinRoute];
+  }
+  if (COMPACT_SUMMARIES[app.id]) {
+    return COMPACT_SUMMARIES[app.id];
+  }
+  const words = (app.subtitle || app.description || app.category).trim().split(/\s+/);
+  return words.slice(0, 5).join(' ');
 }

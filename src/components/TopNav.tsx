@@ -136,9 +136,9 @@ export function TopNav({
         ref={navRef}
         className="sticky top-0 z-30 bg-[#0B192C] text-white border-b border-slate-800 shadow-sm"
       >
-        <div className="w-full px-3 sm:px-4 lg:px-5 h-16 flex items-center gap-2 lg:gap-4">
+        <div className="w-full px-3 sm:px-4 lg:px-5 min-h-14 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {/* Zone 1: Brand Wordmark + Version + Date + MàJ */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 order-1">
             <button
               type="button"
               onClick={() => handleSelectRoute('launcher')}
@@ -177,21 +177,21 @@ export function TopNav({
             </button>
           </div>
 
-          {/* Zone 2: Clean Pole-based navigation aligned left */}
+          {/* Zone 2: Clean Pole-based navigation aligned left, wraps cleanly if narrow */}
           <nav
             aria-label="Navigation par pôles"
-            className="hidden md:flex items-center gap-0.5 lg:gap-1 mr-auto min-w-0"
+            className="hidden md:flex flex-wrap items-center gap-x-1 gap-y-0.5 mr-auto order-3 xl:order-2 w-full xl:w-auto border-t border-slate-800/80 xl:border-t-0 pt-1 xl:pt-0"
           >
             <button
               type="button"
               onClick={() => handleSelectRoute('launcher')}
-              className={`relative px-2 xl:px-2.5 py-5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative px-2 xl:px-2.5 py-2 xl:py-3.5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeRoute === 'launcher' ? 'text-white' : 'text-slate-300 hover:text-white'
               }`}
             >
               Lanceur
               {activeRoute === 'launcher' && (
-                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-400" />
+                <span aria-hidden="true" className="absolute inset-x-1 bottom-0 h-0.5 bg-sky-400" />
               )}
             </button>
 
@@ -204,7 +204,7 @@ export function TopNav({
                     type="button"
                     onClick={() => setOpenPole((prev) => (prev === pole.id ? null : pole.id))}
                     aria-expanded={isOpen}
-                    className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-2 xl:py-3.5 text-[13px] xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isPoleActive || isOpen ? 'text-white' : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -217,7 +217,7 @@ export function TopNav({
                     {isPoleActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-400"
+                        className="absolute inset-x-1 bottom-0 h-0.5 bg-sky-400"
                       />
                     )}
                   </button>
@@ -265,7 +265,7 @@ export function TopNav({
           </nav>
 
           {/* Zone 3: Automatic Cloud Sync + Quick Search + Primary Action */}
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0 order-2 2xl:order-3">
             {cloudUserEmail ? (
               <div className="relative">
                 <button

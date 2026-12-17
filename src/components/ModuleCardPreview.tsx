@@ -404,6 +404,46 @@ function TechnicalBlueprintSvg({ app }: { app: LauncherAppItem }) {
   );
 }
 
+export function ModuleThumbnail({
+  app,
+  className = '',
+}: {
+  app: LauncherAppItem;
+  className?: string;
+}) {
+  const [imgError, setImgError] = useState(false);
+  const cfg = getPreviewConfig(app);
+  const showImage = Boolean(cfg.imageSrc && !imgError);
+
+  return (
+    <div
+      className={`relative overflow-hidden bg-[#07111F] select-none ${className}`}
+    >
+      {showImage ? (
+        <img
+          src={cfg.imageSrc}
+          alt={app.title}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setImgError(true)}
+          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-200"
+        />
+      ) : cfg.imageSrc ? (
+        <div
+          className="w-full h-full flex items-center justify-center"
+          style={{
+            background: `linear-gradient(135deg, #07111F 0%, ${app.accentColor}44 100%)`,
+          }}
+        >
+          <AppIcon name={app.icon} className="w-5 h-5 text-white/85" />
+        </div>
+      ) : (
+        <TechnicalBlueprintSvg app={app} />
+      )}
+    </div>
+  );
+}
+
 export function ModuleCardPreview({ app }: { app: LauncherAppItem }) {
   const [imgError, setImgError] = useState(false);
   const cfg = getPreviewConfig(app);

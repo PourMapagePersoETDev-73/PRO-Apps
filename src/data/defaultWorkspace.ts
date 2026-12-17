@@ -109,7 +109,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'nozzle-heating-bench',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:09:20.000Z',
+    createdAt: '2026-01-22T09:09:20.000Z',
   },
   {
     id: 'app-safety-stock',
@@ -124,7 +124,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'safety-stock',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:09:30.000Z',
+    createdAt: '2026-01-20T09:09:30.000Z',
   },
   {
     id: 'app-modeler-3d',
@@ -154,7 +154,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'injection-3d',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:11:00.000Z',
+    createdAt: '2026-01-24T09:11:00.000Z',
   },
   {
     id: 'app-operations',
@@ -199,7 +199,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'cv-profile',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:13:05.000Z',
+    createdAt: '2026-01-25T09:13:05.000Z',
   },
   {
     id: 'app-job-tracker',
@@ -214,7 +214,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'job-tracker',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:13:07.000Z',
+    createdAt: '2026-01-27T09:13:07.000Z',
   },
   {
     id: 'app-unified-calendar',
@@ -229,7 +229,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     builtinRoute: 'unified-calendar',
     pinned: true,
     kind: 'builtin',
-    createdAt: '2026-01-10T09:13:10.000Z',
+    createdAt: '2026-01-28T09:13:10.000Z',
   },
   {
     id: 'app-methodology',

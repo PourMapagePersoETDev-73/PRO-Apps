@@ -107,6 +107,14 @@ const STORAGE_KEYS = {
   memos: 'hotrunner_memos_v1',
 } as const;
 
+const RECENT_USED_APPS_KEY = 'hotrunner_recent_used_apps_v1';
+const DEFAULT_RECENT_USED_IDS = [
+  'app-job-tracker',
+  'app-cv-profile',
+  'app-unified-calendar',
+  'app-methodology',
+];
+
 const PENDING_LOCAL_SYNC_KEY = 'hotrunner_pending_cloud_sync_v1';
 const CLOUD_SYNC_OK_V14_KEY = 'hotrunner_cloud_sync_ok_v14';
 const PRE_CLOUD_BACKUP_KEY = 'hotrunner_pre_cloud_backup_v1';
@@ -288,6 +296,9 @@ export default function App() {
   );
   const [memos, setMemos] = useState<QuickMemoNote[]>(() =>
     loadStored(STORAGE_KEYS.memos, DEFAULT_QUICK_MEMOS)
+  );
+  const [recentUsedAppIds, setRecentUsedAppIds] = useState<string[]>(() =>
+    loadStored(RECENT_USED_APPS_KEY, DEFAULT_RECENT_USED_IDS)
   );
 
   // Cross-app handoff state
@@ -560,11 +571,30 @@ export default function App() {
     memos,
   ]);
 
+  const recordAppUsage = (route: BuiltinRouteId, customId: string | null) => {
+    if (route === 'launcher') return;
+    const matchedId =
+      route === 'custom-app'
+        ? customId
+        : apps.find((a) => a.isBuiltin && a.builtinRoute === route)?.id ?? null;
+    if (!matchedId) return;
+    setRecentUsedAppIds((prev) => {
+      const next = [matchedId, ...prev.filter((id) => id !== matchedId)].slice(0, 8);
+      try {
+        localStorage.setItem(RECENT_USED_APPS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
   const navigateTo = (
     route: BuiltinRouteId,
     customId: string | null = null,
     standalone = isStandalone
   ) => {
+    recordAppUsage(route, customId);
     setActiveRoute(route);
     setActiveCustomAppId(customId);
     setIsStandalone(route === 'launcher' ? false : standalone);
@@ -1047,6 +1077,7 @@ export default function App() {
         {activeRoute === 'launcher' && (
           <LauncherView
             apps={apps}
+            recentUsedAppIds={recentUsedAppIds}
             studies={studies}
             dilatationRecords={dilatationRecords}
             tasks={tasks}
