@@ -74,6 +74,8 @@ export function matchesAllTokens(normalizedHaystack: string, tokens: string[]): 
 const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
   'interactive-product':
     'buse easytip techtip viscosite debit volume empreinte gamme optimax modulflow runflow stepflow lateral bimatiere pointe seuils polymeres matiere plastique',
+  'hotrunner-ranges':
+    'gammes hotrunner plaques epaisseurs manifold logement verin entraxe pression optimax modulflow runflow stepflow lateral bimatiere buses rf08 rf22 comparatif encombrement',
   'nozzle-heating-bench':
     'chauffe buse collier thermocouple thc multizone monozone spirale spires pas variable longueur spire reservoir calorifique plastique z156 z832 zoppas acim jouanin h380 camera ir protocole depart protocole optimise facteur w kg masse acier cpk cp normalite gauss weibull anova taguchi rsm 135 essais 1799',
   'modeler-3d':

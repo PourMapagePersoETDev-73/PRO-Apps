@@ -30,6 +30,11 @@ export const APP_POLE_GROUPS: AppPoleGroup[] = [
         subtitle: 'Sélecteur buses A–D & gammes',
       },
       {
+        route: 'hotrunner-ranges',
+        navLabel: 'Gammes HotRunner',
+        subtitle: 'Plaques, épaisseurs, buses & options',
+      },
+      {
         route: 'nozzle-heating-bench',
         navLabel: 'Banc Chauffe Buse',
         subtitle: 'Colliers, THC, spirale Mono & gains',
@@ -189,6 +194,7 @@ const COMPACT_SUMMARIES: Record<string, string> = {
   'my-scope': 'Rôle transverse CAO vers ERP',
   planner: 'Kanban et jalons projets techniques',
   'interactive-product': 'Sélecteur buses A–D et gammes',
+  'hotrunner-ranges': 'Plaques, épaisseurs et options gammes',
   'nozzle-heating-bench': 'Colliers, THC et profil thermique',
   'modeler-3d': 'Configurateur bloc et passerelle SW',
   'injection-3d': 'Presse coupe et 5 buses',

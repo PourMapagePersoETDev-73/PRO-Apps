@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  ChevronDown,
-  ChevronRight,
   Clock,
   Compass,
   Download,
@@ -18,27 +16,17 @@ import {
   getCompactSummaryForApp,
   getLauncherGroupForApp,
 } from '../data/appDomains';
-import { PRODUCT_FAMILIES, type ProductFamilySpec } from '../data/interactiveProductData';
-import type {
-  LauncherAppItem,
-  PlannerTask,
-  SavedDilatationRecord,
-  SavedProductStudy,
-} from '../types/app';
+import type { LauncherAppItem } from '../types/app';
 import logoProAppsImg from '../assets/logo-pro-apps.png?inline';
 import logoProInjectionImg from '../assets/logo-pro-injection.png?inline';
 import { searchGlobalCatalog, type DeepSearchTarget } from '../utils/globalSearchIndex';
 import type { CompanyTabId } from './CompanyAndEnergyView';
-import { GammeDetailModal } from './GammeDetailModal';
 import { ModuleThumbnail } from './ModuleCardPreview';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface LauncherViewProps {
   apps: LauncherAppItem[];
   recentUsedAppIds?: string[];
-  studies: SavedProductStudy[];
-  dilatationRecords: SavedDilatationRecord[];
-  tasks: PlannerTask[];
   onLaunchApp: (app: LauncherAppItem) => void;
   onDeepNavigate?: (target: DeepSearchTarget) => void;
   onOpenMethodology: () => void;
@@ -49,8 +37,6 @@ interface LauncherViewProps {
   onDeleteApp: (id: string) => void;
   onTogglePin: (id: string) => void;
   onCopyStandaloneLink: (app: LauncherAppItem) => void;
-  onOpenStudy: (study: SavedProductStudy) => void;
-  onSendPlateToDilatation: (lengthMm: number, label: string) => void;
   onExportWorkspace: () => void;
   onImportWorkspace: (file: File) => void;
   onShareWorkspaceUrl: () => void;
@@ -68,23 +54,16 @@ function formatShortDate(iso: string): string {
 export function LauncherView({
   apps,
   recentUsedAppIds = [],
-  studies,
-  dilatationRecords,
-  tasks,
   onLaunchApp,
   onDeepNavigate,
   onOpenAddApp,
   onEditApp,
   onDeleteApp,
-  onOpenStudy,
-  onSendPlateToDilatation,
   onExportWorkspace,
   onImportWorkspace,
   onShareWorkspaceUrl,
 }: LauncherViewProps) {
   const [search, setSearch] = useState('');
-  const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
-  const [selectedGamme, setSelectedGamme] = useState<ProductFamilySpec | null>(null);
   const [injectionLogoError, setInjectionLogoError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -144,8 +123,6 @@ export function LauncherView({
     () => filteredApps.filter((app) => getLauncherGroupForApp(app) === 'pro_injection'),
     [filteredApps]
   );
-
-  const activeTasksCount = tasks.filter((t) => t.status !== 'done').length;
 
   const renderCompactModuleTile = (app: LauncherAppItem) => {
     const summary = getCompactSummaryForApp(app);
@@ -521,179 +498,6 @@ export function LauncherView({
           </div>
         </section>
       )}
-
-      {/* Expandable Secondary Details: HotRunner Gammes, Saved Studies & Planner Milestones */}
-      <section className="bg-white/90 border border-slate-300 rounded-xl overflow-hidden shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setShowSecondaryDetails((prev) => !prev)}
-          className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-        >
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-800">
-            <span>Gammes HotRunner ({PRODUCT_FAMILIES.length})</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>Études sauvées ({studies.length})</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>Calculs ΔL ({dilatationRecords.length})</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>Jalons actifs ({activeTasksCount})</span>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-800">
-            <span>{showSecondaryDetails ? 'Masquer les fiches' : 'Afficher fiches & activité'}</span>
-            {showSecondaryDetails ? (
-              <ChevronDown className="w-4 h-4" />
-            ) : (
-              <ChevronRight className="w-4 h-4" />
-            )}
-          </span>
-        </button>
-
-        {showSecondaryDetails && (
-          <div className="p-4 border-t border-slate-200 space-y-5 bg-white">
-            {/* HotRunner Product Families */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold text-slate-950">
-                  Fiches techniques Gammes HotRunner · Plaques, épaisseurs &amp; options
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setSelectedGamme(PRODUCT_FAMILIES[0])}
-                  className="text-xs font-bold text-sky-800 hover:text-sky-950 cursor-pointer"
-                >
-                  Comparer les encombrements →
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-                {PRODUCT_FAMILIES.map((prod) => (
-                  <button
-                    key={prod.id}
-                    type="button"
-                    onClick={() => setSelectedGamme(prod)}
-                    className="group bg-white border border-slate-300 hover:border-sky-600 rounded-xl overflow-hidden text-left transition-all cursor-pointer flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="h-1 w-full" style={{ backgroundColor: prod.accentColor }} />
-                      <div className="h-20 bg-[#07111F] overflow-hidden border-b border-slate-200">
-                        <img
-                          src={prod.realisticImageUrl}
-                          alt={prod.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </div>
-                    </div>
-                    <div className="px-2.5 py-2 space-y-0.5">
-                      <p className="text-xs font-extrabold text-slate-950 truncate">{prod.name}</p>
-                      <p className="text-[11px] font-bold text-sky-800 truncate font-mono tabular-nums">
-                        {prod.plateSummary}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Studies & Tasks */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2 border-t border-slate-200">
-              <div className="lg:col-span-7 space-y-2">
-                <h3 className="text-xs font-extrabold text-slate-950">
-                  Dernières études Interactive Product ({studies.length})
-                </h3>
-                {studies.length === 0 ? (
-                  <p className="text-xs text-slate-600">Aucune étude enregistrée.</p>
-                ) : (
-                  <div className="border border-slate-200 rounded-xl overflow-hidden">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700">
-                          <th className="py-2 px-3">Projet</th>
-                          <th className="py-2 px-2">Résine</th>
-                          <th className="py-2 px-2 text-right">Vol/pt</th>
-                          <th className="py-2 px-2 text-center">Buse</th>
-                          <th className="py-2 px-3 text-right">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {studies.slice(0, 4).map((st) => (
-                          <tr key={st.id} className="hover:bg-slate-50">
-                            <td className="py-2 px-3 font-bold text-slate-950 truncate max-w-[200px]">
-                              {st.projectName}
-                            </td>
-                            <td className="py-2 px-2 text-slate-700">
-                              {st.material} · {st.tipFamily}
-                            </td>
-                            <td className="py-2 px-2 text-right font-mono tabular-nums">
-                              {st.unitVolume.toFixed(1)} cm³
-                            </td>
-                            <td className="py-2 px-2 text-center font-mono font-bold text-sky-800">
-                              {st.nozzleLetter} (Cl.{st.nozzleClass})
-                            </td>
-                            <td className="py-2 px-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => onOpenStudy(st)}
-                                className="font-bold text-sky-800 hover:text-sky-950 cursor-pointer"
-                              >
-                                Charger
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className="lg:col-span-5 space-y-2">
-                <h3 className="text-xs font-extrabold text-slate-950">
-                  Jalons Planificateur à venir ({activeTasksCount})
-                </h3>
-                <div className="border border-slate-200 rounded-xl divide-y divide-slate-200">
-                  {tasks
-                    .filter((t) => t.status !== 'done')
-                    .slice(0, 3)
-                    .map((task) => (
-                      <div key={task.id} className="p-2.5 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[11px] text-slate-500 truncate">
-                            {task.phase} · {task.clientOrProject}
-                          </p>
-                          <p className="text-xs font-bold text-slate-950 truncate">{task.title}</p>
-                        </div>
-                        <span className="text-[11px] font-mono font-semibold text-slate-700 shrink-0 tabular-nums">
-                          {task.dueDate}
-                        </span>
-                      </div>
-                    ))}
-                  {activeTasksCount === 0 && (
-                    <p className="p-3 text-xs text-slate-600">
-                      Toutes les tâches planifiées sont terminées.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <GammeDetailModal
-        family={selectedGamme}
-        onClose={() => setSelectedGamme(null)}
-        onOpenInteractiveProduct={() => {
-          const ip = apps.find((a) => a.builtinRoute === 'interactive-product');
-          if (ip) onLaunchApp(ip);
-        }}
-        onSendPlateToDilatation={onSendPlateToDilatation}
-      />
     </div>
   );
 }

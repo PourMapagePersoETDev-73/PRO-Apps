@@ -12,6 +12,7 @@ import moduleNozzleBenchImg from '../assets/images/module_nozzle_bench_179639422
 import moduleRdmTorqueImg from '../assets/images/module_rdm_torque_1796394220917.jpg';
 import moduleTubeBendingImg from '../assets/images/module_tube_bending_1796394220582.jpg';
 import hotrunnerModulflowImg from '../assets/images/hotrunner_modulflow_realiste_1795809538585.jpg';
+import hotrunnerOptimaxCleanImg from '../assets/images/hotrunner_optimax_clean_1797000108416.jpg';
 import thermalGaugeImg from '../assets/images/thermal_precision_gauge_1795808512453.jpg';
 
 export { getSearchKeywordsForApp } from '../utils/globalSearchIndex';
@@ -32,6 +33,11 @@ function getPreviewConfig(app: LauncherAppItem): PreviewConfig {
       return {
         imageSrc: hotrunnerModulflowImg,
         caption: 'Buses A–D · EASYTIP / TECHTIP',
+      };
+    case 'hotrunner-ranges':
+      return {
+        imageSrc: hotrunnerOptimaxCleanImg,
+        caption: '6 gammes · Plaques, vérins & entraxes',
       };
     case 'nozzle-heating-bench':
       return {

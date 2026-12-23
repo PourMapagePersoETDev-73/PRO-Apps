@@ -22,6 +22,21 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     createdAt: '2026-01-10T09:00:00.000Z',
   },
   {
+    id: 'app-hotrunner-ranges',
+    title: 'Gammes HotRunner',
+    subtitle: 'Plaques, épaisseurs, options & comparatif',
+    description:
+      'Fiches techniques des 6 gammes HotRunner (Optimax, Modulflow, Runflow, Stepflow, Lateral Nozzle, Bi-Material) : épaisseurs de plaques, vérins, entraxes minimums, encombrements de buses et lien vers la dilatation ΔL.',
+    category: 'Ingénierie',
+    icon: 'layers',
+    accentColor: '#0369A1',
+    isBuiltin: true,
+    builtinRoute: 'hotrunner-ranges',
+    pinned: true,
+    kind: 'builtin',
+    createdAt: '2026-12-23T12:00:00.000Z',
+  },
+  {
     id: 'app-dilatation',
     title: 'Dilatation Thermique',
     subtitle: 'Calcul ΔL = L₀ · α · ΔT',

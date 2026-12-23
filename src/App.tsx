@@ -26,6 +26,7 @@ import { CompanyAndEnergyView, type CompanyTabId } from './components/CompanyAnd
 import { CompanyManagementView } from './components/CompanyManagementView';
 import { CustomAppView } from './components/CustomAppView';
 import { DilatationView } from './components/DilatationView';
+import { HotRunnerRangesView } from './components/HotRunnerRangesView';
 import { Industry40View } from './components/Industry40View';
 import { InteractiveProductView } from './components/InteractiveProductView';
 import { BumperInjection3DView } from './components/BumperInjection3DView';
@@ -173,6 +174,7 @@ function parseUrlState(): {
 
   if (
     appParam === 'interactive-product' ||
+    appParam === 'hotrunner-ranges' ||
     appParam === 'dilatation' ||
     appParam === 'thermobar' ||
     appParam === 'torque' ||
@@ -946,6 +948,8 @@ export default function App() {
   const standaloneTitle =
     activeRoute === 'interactive-product'
       ? 'Interactive Product Possibility'
+      : activeRoute === 'hotrunner-ranges'
+      ? 'Gammes HotRunner'
       : activeRoute === 'dilatation'
       ? 'Dilatation Thermique'
       : activeRoute === 'thermobar'
@@ -1078,9 +1082,6 @@ export default function App() {
           <LauncherView
             apps={apps}
             recentUsedAppIds={recentUsedAppIds}
-            studies={studies}
-            dilatationRecords={dilatationRecords}
-            tasks={tasks}
             onLaunchApp={handleLaunchApp}
             onDeepNavigate={handleDeepNavigate}
             onOpenMethodology={() => navigateTo('methodology', null, false)}
@@ -1107,14 +1108,6 @@ export default function App() {
               navigator.clipboard?.writeText(fullUrl);
               showToast(`Lien autonome copié pour "${app.title}".`);
             }}
-            onOpenStudy={(study) => {
-              setStudyToLoad(study);
-              navigateTo('interactive-product', null, false);
-            }}
-            onSendPlateToDilatation={(lengthMm, label) => {
-              setDilatationPreset({ tempFinalC: 260, lengthMm, label });
-              navigateTo('dilatation');
-            }}
             onExportWorkspace={handleExportWorkspace}
             onImportWorkspace={handleImportWorkspace}
             onShareWorkspaceUrl={handleShareWorkspaceUrl}
@@ -1132,6 +1125,16 @@ export default function App() {
             }}
             onSendToDilatation={(tempFinalC, label) => {
               setDilatationPreset({ tempFinalC, label });
+              navigateTo('dilatation');
+            }}
+          />
+        )}
+
+        {activeRoute === 'hotrunner-ranges' && (
+          <HotRunnerRangesView
+            onOpenInteractiveProduct={() => navigateTo('interactive-product', null, false)}
+            onSendPlateToDilatation={(lengthMm, label) => {
+              setDilatationPreset({ tempFinalC: 260, lengthMm, label });
               navigateTo('dilatation');
             }}
           />
