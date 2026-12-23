@@ -26,7 +26,7 @@ import type {
   SavedDilatationRecord,
   SavedProductStudy,
 } from '../types/app';
-import { assetUrl } from '../utils/assetUrl';
+import logoProInjectionImg from '../assets/logo-pro-injection.png?inline';
 import { searchGlobalCatalog, type DeepSearchTarget } from '../utils/globalSearchIndex';
 import type { CompanyTabId } from './CompanyAndEnergyView';
 import { GammeDetailModal } from './GammeDetailModal';
@@ -288,15 +288,15 @@ export function LauncherView({
       {!isSearching && (
         <section
           aria-label="Raccourcis récents"
-          className="bg-white border border-slate-300 rounded-xl p-2.5 sm:p-3 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-3"
+          className="bg-[#102642] border border-[#1E3A5F] rounded-xl p-3 sm:p-3.5 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-3.5"
         >
           {/* 4 Recently Used */}
-          <div className="lg:col-span-8 space-y-1.5">
+          <div className="lg:col-span-8 space-y-2">
             <div className="flex items-center justify-between px-0.5">
-              <h2 className="text-[11px] font-extrabold text-slate-700 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-sky-700" />
+              <h2 className="text-[11px] font-extrabold text-sky-300 flex items-center gap-1.5 tracking-wide">
+                <Clock className="w-3.5 h-3.5 text-sky-400" />
                 <span>Récemment utilisés</span>
-                <span className="font-mono text-slate-500 font-semibold">(4)</span>
+                <span className="font-mono text-sky-200/80 font-semibold">(4)</span>
               </h2>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -305,7 +305,7 @@ export function LauncherView({
                   key={`recent-used-${app.id}`}
                   type="button"
                   onClick={() => onLaunchApp(app)}
-                  className="group flex items-center gap-2 p-1.5 bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-600 rounded-lg transition-colors text-left cursor-pointer min-w-0"
+                  className="group flex items-center gap-2 p-1.5 bg-white hover:bg-sky-50 border border-white/90 hover:border-sky-400 rounded-lg transition-colors text-left cursor-pointer min-w-0 shadow-xs"
                 >
                   <ModuleThumbnail
                     app={app}
@@ -315,7 +315,7 @@ export function LauncherView({
                     <p className="text-[11px] font-extrabold text-slate-950 truncate leading-tight">
                       {app.title}
                     </p>
-                    <p className="text-[10px] font-medium text-slate-500 truncate leading-tight">
+                    <p className="text-[10px] font-medium text-slate-600 truncate leading-tight">
                       {getCompactSummaryForApp(app)}
                     </p>
                   </div>
@@ -325,12 +325,12 @@ export function LauncherView({
           </div>
 
           {/* 2 Recently Installed */}
-          <div className="lg:col-span-4 space-y-1.5 lg:border-l lg:border-slate-200 lg:pl-3">
+          <div className="lg:col-span-4 space-y-2 lg:border-l lg:border-white/15 lg:pl-3.5">
             <div className="flex items-center justify-between px-0.5">
-              <h2 className="text-[11px] font-extrabold text-slate-700 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+              <h2 className="text-[11px] font-extrabold text-emerald-300 flex items-center gap-1.5 tracking-wide">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Récemment installés</span>
-                <span className="font-mono text-slate-500 font-semibold">(2)</span>
+                <span className="font-mono text-emerald-200/80 font-semibold">(2)</span>
               </h2>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -339,17 +339,17 @@ export function LauncherView({
                   key={`recent-inst-${app.id}`}
                   type="button"
                   onClick={() => onLaunchApp(app)}
-                  className="group flex items-center gap-2 p-1.5 bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-200 hover:border-emerald-600 rounded-lg transition-colors text-left cursor-pointer min-w-0"
+                  className="group flex items-center gap-2 p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 hover:border-emerald-300 rounded-lg transition-colors text-left cursor-pointer min-w-0 shadow-xs"
                 >
                   <ModuleThumbnail
                     app={app}
-                    className="w-11 h-8.5 rounded-md shrink-0 border border-slate-200"
+                    className="w-11 h-8.5 rounded-md shrink-0 border border-emerald-200"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-extrabold text-slate-950 truncate leading-tight">
                       {app.title}
                     </p>
-                    <p className="text-[10px] font-mono font-semibold text-emerald-800 truncate leading-tight">
+                    <p className="text-[10px] font-mono font-bold text-emerald-800 truncate leading-tight">
                       Ajout · {formatShortDate(app.createdAt) || 'Récent'}
                     </p>
                   </div>
@@ -455,9 +455,7 @@ export function LauncherView({
                 {!injectionLogoError ? (
                   <div className="bg-white border border-slate-200 rounded-xl px-2 py-1 shrink-0 shadow-2xs">
                     <img
-                      src={assetUrl(
-                        '/assets/aistudio/Logo_circulaire_d_expertise_industrielle2_03b1cecb.png'
-                      )}
+                      src={logoProInjectionImg}
                       alt="Logo expertise industrielle Pro Injection"
                       referrerPolicy="no-referrer"
                       onError={() => setInjectionLogoError(true)}
