@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  UserCheck,
 } from 'lucide-react';
 import {
   getCompactSummaryForApp,
@@ -26,6 +25,7 @@ import type {
   SavedDilatationRecord,
   SavedProductStudy,
 } from '../types/app';
+import logoProAppsImg from '../assets/logo-pro-apps.png?inline';
 import logoProInjectionImg from '../assets/logo-pro-injection.png?inline';
 import { searchGlobalCatalog, type DeepSearchTarget } from '../utils/globalSearchIndex';
 import type { CompanyTabId } from './CompanyAndEnergyView';
@@ -152,7 +152,7 @@ export function LauncherView({
     return (
       <div
         key={app.id}
-        className="group relative flex items-center gap-2.5 p-2 bg-white border border-slate-200 hover:border-sky-600 hover:bg-sky-50/40 rounded-xl transition-colors shadow-2xs"
+        className="group relative flex items-center gap-2.5 p-2 bg-white/76 backdrop-blur-[1.5px] border border-white/85 hover:border-sky-700 hover:bg-white/95 rounded-xl transition-colors shadow-2xs"
       >
         <button
           type="button"
@@ -417,79 +417,107 @@ export function LauncherView({
       ) : (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Block 1: Pro Perso */}
-          <div className="lg:col-span-5 bg-white border border-slate-300 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-[#0B192C] text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <UserCheck className="w-6 h-6 text-sky-300" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-base font-extrabold text-slate-950 tracking-tight flex items-center gap-2">
-                    <span>Pro Perso</span>
-                    <span className="text-xs font-mono font-bold text-slate-500">
-                      ({proPersoApps.length})
-                    </span>
-                  </h2>
-                  <p className="text-xs text-slate-600 truncate">
-                    CV, compétences, candidatures, planning &amp; méthodes
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div className="relative overflow-hidden lg:col-span-5 bg-[#D8EAE4] border border-[#268977]/45 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
+            <img
+              src={logoProAppsImg}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none select-none absolute inset-0 m-auto w-[78%] max-w-[380px] max-h-[88%] object-contain opacity-[0.34]"
+            />
 
-            {proPersoApps.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                Aucun module Pro Perso ne correspond à votre recherche.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
-                {proPersoApps.map(renderCompactModuleTile)}
+            <div className="relative z-10 flex flex-col gap-3 flex-1">
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#268977]/30">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-white/90 border border-[#268977]/30 p-0.5 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                    <img
+                      src={logoProAppsImg}
+                      alt="Logo PRO Apps Pro Perso"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain rounded-[10px]"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-extrabold text-slate-950 tracking-tight flex items-center gap-2">
+                      <span>Pro Perso</span>
+                      <span className="text-xs font-mono font-bold text-[#1B5E52]">
+                        ({proPersoApps.length})
+                      </span>
+                    </h2>
+                    <p className="text-xs font-medium text-slate-800 truncate">
+                      CV, compétences, candidatures, planning &amp; méthodes
+                    </p>
+                  </div>
+                </div>
               </div>
-            )}
+
+              {proPersoApps.length === 0 ? (
+                <p className="text-xs text-slate-700 py-4 text-center">
+                  Aucun module Pro Perso ne correspond à votre recherche.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
+                  {proPersoApps.map(renderCompactModuleTile)}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Block 2: Pro Injection (Runipsys / HotRunner) */}
-          <div className="lg:col-span-7 bg-white border border-slate-300 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
-            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
-              <div className="flex items-center gap-3 min-w-0">
-                {!injectionLogoError ? (
-                  <div className="bg-white border border-slate-200 rounded-xl px-2 py-1 shrink-0 shadow-2xs">
-                    <img
-                      src={logoProInjectionImg}
-                      alt="Logo expertise industrielle Pro Injection"
-                      referrerPolicy="no-referrer"
-                      onError={() => setInjectionLogoError(true)}
-                      className="h-11 sm:h-12 w-auto object-contain"
-                    />
+          <div className="relative overflow-hidden lg:col-span-7 bg-[#D6E4F2] border border-[#0284C7]/45 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3">
+            {!injectionLogoError && (
+              <img
+                src={logoProInjectionImg}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                onError={() => setInjectionLogoError(true)}
+                className="pointer-events-none select-none absolute inset-0 m-auto w-[90%] max-w-[680px] max-h-[92%] object-contain opacity-[0.38] mix-blend-multiply"
+              />
+            )}
+
+            <div className="relative z-10 flex flex-col gap-3 flex-1">
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pb-2.5 border-b border-[#0284C7]/30">
+                <div className="flex items-center gap-3 min-w-0">
+                  {!injectionLogoError ? (
+                    <div className="bg-white/85 border border-[#0284C7]/25 rounded-xl px-2 py-1 shrink-0 shadow-2xs">
+                      <img
+                        src={logoProInjectionImg}
+                        alt="Logo expertise industrielle Pro Injection"
+                        referrerPolicy="no-referrer"
+                        onError={() => setInjectionLogoError(true)}
+                        className="h-11 sm:h-12 w-auto object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-12 h-12 rounded-xl bg-sky-900 text-white flex items-center justify-center shrink-0 font-extrabold text-xs">
+                      INJ
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h2 className="text-base font-extrabold text-slate-950 tracking-tight flex items-center gap-2">
+                      <span>Pro Injection</span>
+                      <span className="text-xs font-mono font-bold text-[#075985]">
+                        ({proInjectionApps.length})
+                      </span>
+                    </h2>
+                    <p className="text-xs font-medium text-slate-800 truncate">
+                      Runipsys · HotRunner : buses, RDM, 3D, chauffe &amp; usine
+                    </p>
                   </div>
-                ) : (
-                  <div className="w-12 h-12 rounded-xl bg-sky-900 text-white flex items-center justify-center shrink-0 font-extrabold text-xs">
-                    INJ
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <h2 className="text-base font-extrabold text-slate-950 tracking-tight flex items-center gap-2">
-                    <span>Pro Injection</span>
-                    <span className="text-xs font-mono font-bold text-slate-500">
-                      ({proInjectionApps.length})
-                    </span>
-                  </h2>
-                  <p className="text-xs text-slate-600 truncate">
-                    Runipsys · HotRunner : buses, RDM, 3D, chauffe &amp; usine
-                  </p>
                 </div>
               </div>
-            </div>
 
-            {proInjectionApps.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                Aucun module Pro Injection ne correspond à votre recherche.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-                {proInjectionApps.map(renderCompactModuleTile)}
-              </div>
-            )}
+              {proInjectionApps.length === 0 ? (
+                <p className="text-xs text-slate-700 py-4 text-center">
+                  Aucun module Pro Injection ne correspond à votre recherche.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                  {proInjectionApps.map(renderCompactModuleTile)}
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
