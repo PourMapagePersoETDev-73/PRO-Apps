@@ -13,6 +13,7 @@ import {
   type SupplierType,
   type ToleranceProfileId,
 } from '../../utils/nozzleHeatingSolver';
+import { classifyCpCpkScenario, CpkGaugeSvg } from '../QualityIndicatorsPanel';
 
 interface NozzleCpkStatsPanelProps {
   simResult: BenchSimResult;
@@ -114,6 +115,49 @@ export function NozzleCpkStatsPanel({
             </span>
           </div>
         </div>
+
+        {/* Visual Cpk Gauge + Active Cp vs Cpk Diagnostic */}
+        {(() => {
+          const activeSc = classifyCpCpkScenario(currentCpk.cp, currentCpk.cpk);
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 bg-slate-50 border border-slate-200 rounded-xl">
+              <div className="md:col-span-4">
+                <CpkGaugeSvg cpk={currentCpk.cpk} />
+              </div>
+              <div className="md:col-span-8 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`px-2.5 py-1 rounded text-[11px] font-extrabold text-white ${activeSc.badgeBg}`}>
+                    {activeSc.title}
+                  </span>
+                  <span className="font-mono font-bold text-slate-700">
+                    Cp = {currentCpk.cp.toFixed(2).replace('.', ',')} · Cpk = {currentCpk.cpk.toFixed(2).replace('.', ',')}
+                  </span>
+                </div>
+                <p className="text-slate-800 leading-relaxed">
+                  <strong>Diagnostic :</strong> {activeSc.interpretation}
+                </p>
+                <p className="text-slate-800">
+                  <strong>Action recommandée :</strong>{' '}
+                  <span className={`font-extrabold ${activeSc.textColor}`}>{activeSc.action}</span>
+                </p>
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                  <div className="p-2 bg-white border border-slate-200 rounded-lg">
+                    <span className="font-mono font-extrabold text-emerald-700 block">1,33</span>
+                    <span className="text-[10px] text-slate-600">Seuil industrie</span>
+                  </div>
+                  <div className="p-2 bg-white border border-slate-200 rounded-lg">
+                    <span className="font-mono font-extrabold text-sky-800 block">1,67</span>
+                    <span className="text-[10px] text-slate-600">Auto / Bon</span>
+                  </div>
+                  <div className="p-2 bg-white border border-slate-200 rounded-lg">
+                    <span className="font-mono font-extrabold text-indigo-800 block">2,00</span>
+                    <span className="text-[10px] text-slate-600">Classe mondiale</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">

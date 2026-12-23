@@ -13,7 +13,7 @@ import type { BuiltinRouteId, LauncherAppItem } from '../types/app';
 
 export interface DeepSearchTarget {
   route: BuiltinRouteId;
-  methodologyTab?: 'flow' | 'library';
+  methodologyTab?: 'flow' | 'library' | 'indicators';
   conceptId?: string;
   scenarioId?: string;
   benchTab?:

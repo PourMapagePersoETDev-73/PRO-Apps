@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import type { MethodVisualKey } from '../data/methodologyData';
+import { DpmoAndCpkPanel, ParetoInteractivePanel } from './QualityIndicatorsPanel';
+import { TaguchiDoePanel } from './TaguchiDoePanel';
 
 interface MethodologyVisualProps {
   visualKey: MethodVisualKey;
@@ -1325,66 +1327,10 @@ function BpmVisual() {
 }
 
 /* ============================================================================
- * 9. MSP — Capabilité Cp / Cpk Interactif
+ * 9. MSP — Capabilité Cp / Cpk, DPMO & Études Interactif
  * ============================================================================ */
 function MspVisual() {
-  const [offsetUm, setOffsetUm] = useState(6);
-  const [sigmaUm, setSigmaUm] = useState(5);
-  const tolHalf = 25;
-  const cp = (2 * tolHalf) / (6 * sigmaUm);
-  const cpk = Math.min((tolHalf - Math.abs(offsetUm)) / (3 * sigmaUm), (tolHalf + Math.abs(offsetUm)) / (3 * sigmaUm));
-
-  const w = 440;
-  const h = 165;
-  const sx = (u: number) => 220 + (u / 40) * 180;
-  const curve = useMemo(() => {
-    const pts: string[] = [];
-    for (let u = -38; u <= 38; u += 1.5) {
-      const z = (u - offsetUm) / sigmaUm;
-      const pdf = Math.exp(-0.5 * z * z);
-      const y = 138 - pdf * 105;
-      pts.push(`${pts.length === 0 ? 'M' : 'L'} ${sx(u).toFixed(1)} ${y.toFixed(1)}`);
-    }
-    return pts.join(' ');
-  }, [offsetUm, sigmaUm]);
-
-  return (
-    <div className="space-y-3">
-      <div className="bg-white border border-slate-200 rounded-xl p-2">
-        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto select-none">
-          <rect x={sx(-tolHalf)} y={18} width={sx(tolHalf) - sx(-tolHalf)} height={120} fill="#10B981" fillOpacity={0.08} />
-          <line x1={sx(-tolHalf)} y1={18} x2={sx(-tolHalf)} y2={138} stroke="#DC2626" strokeDasharray="4 3" strokeWidth={1.6} />
-          <line x1={sx(tolHalf)} y1={18} x2={sx(tolHalf)} y2={138} stroke="#DC2626" strokeDasharray="4 3" strokeWidth={1.6} />
-          <line x1={sx(0)} y1={18} x2={sx(0)} y2={138} stroke="#94A3B8" strokeDasharray="2 2" />
-          <path d={curve} fill="none" stroke="#0284C7" strokeWidth={2.5} />
-          <text x={sx(-tolHalf)} y={154} textAnchor="middle" fill="#DC2626" fontSize="9.5" fontFamily="monospace">TI (-25µm)</text>
-          <text x={sx(tolHalf)} y={154} textAnchor="middle" fill="#DC2626" fontSize="9.5" fontFamily="monospace">TS (+25µm)</text>
-        </svg>
-      </div>
-      <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs">
-        <div>
-          <div className="flex justify-between font-bold text-slate-700">
-            <span>Décentrage μ</span>
-            <span className="font-mono">{offsetUm >= 0 ? `+${offsetUm}` : offsetUm} µm</span>
-          </div>
-          <input type="range" min={-18} max={18} value={offsetUm} onChange={(e) => setOffsetUm(Number(e.target.value))} className="w-full accent-sky-700 cursor-pointer" />
-        </div>
-        <div>
-          <div className="flex justify-between font-bold text-slate-700">
-            <span>Dispersion σ</span>
-            <span className="font-mono">{sigmaUm} µm</span>
-          </div>
-          <input type="range" min={3} max={12} value={sigmaUm} onChange={(e) => setSigmaUm(Number(e.target.value))} className="w-full accent-sky-700 cursor-pointer" />
-        </div>
-        <div className="col-span-2 flex justify-between font-mono tabular-nums pt-1 border-t border-slate-200">
-          <span>Cp = <strong>{cp.toFixed(2)}</strong> · Cpk = <strong>{cpk.toFixed(2)}</strong></span>
-          <span className={`font-sans font-extrabold ${cpk >= 1.33 ? 'text-emerald-700' : 'text-red-700'}`}>
-            {cpk >= 1.33 ? 'Capable (Cpk ≥ 1,33)' : 'Non capable (< 1,33)'}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
+  return <DpmoAndCpkPanel />;
 }
 
 /* ============================================================================
@@ -1486,77 +1432,10 @@ function VsmVisual() {
 }
 
 /* ============================================================================
- * 11. PARETO — Classement 80/20 interactif
+ * 11. PARETO — Diagramme & Loi 80/20 interactif sur vos études
  * ============================================================================ */
 function ParetoVisual() {
-  const [items, setItems] = useState([
-    { id: 'p1', label: 'Frettage / Jeu', count: 44 },
-    { id: 'p2', label: 'Dérive CNC Ø', count: 32 },
-    { id: 'p3', label: 'Surchauffe collier', count: 14 },
-    { id: 'p4', label: 'Câblage THC', count: 6 },
-    { id: 'p5', label: 'Divers', count: 4 },
-  ]);
-
-  const sorted = useMemo(() => [...items].sort((a, b) => b.count - a.count), [items]);
-  const total = Math.max(1, sorted.reduce((s, x) => s + x.count, 0));
-  const maxVal = Math.max(10, sorted[0]?.count ?? 50);
-
-  let cumPct = 0;
-
-  return (
-    <div className="space-y-3 text-xs">
-      <div className="bg-white border border-slate-200 rounded-xl p-3">
-        <svg viewBox="0 0 440 165" className="w-full h-auto select-none">
-          <line x1={42} y1={18} x2={42} y2={130} stroke="#CBD5E1" />
-          <line x1={42} y1={130} x2={416} y2={130} stroke="#CBD5E1" />
-          <line x1={42} y1={130 - 0.8 * 105} x2={416} y2={130 - 0.8 * 105} stroke="#DC2626" strokeDasharray="4 3" />
-          <text x={414} y={130 - 0.8 * 105 - 4} textAnchor="end" fill="#DC2626" fontSize="9" fontWeight="700">Seuil 80%</text>
-          {sorted.map((c, i) => {
-            const bx = 56 + i * 72;
-            const pct = (c.count / total) * 100;
-            const bh = (c.count / maxVal) * 100;
-            const prevCum = cumPct;
-            cumPct += pct;
-            const cy = 130 - (cumPct / 100) * 105;
-            const py = 130 - (prevCum / 100) * 105;
-            const isClassA = prevCum < 80;
-            return (
-              <g key={c.id}>
-                <rect x={bx} y={130 - bh} width={44} height={bh} fill={isClassA ? '#0284C7' : '#94A3B8'} rx={2} />
-                <text x={bx + 22} y={125 - bh} textAnchor="middle" fill="#0B192C" fontSize="9" fontFamily="monospace" fontWeight="700">
-                  {pct.toFixed(0)}%
-                </text>
-                <text x={bx + 22} y={145} textAnchor="middle" fill="#334155" fontSize="8.2" fontWeight="600">
-                  {c.label}
-                </text>
-                {i > 0 && <line x1={bx - 72 + 22} y1={py} x2={bx + 22} y2={cy} stroke="#F59E0B" strokeWidth={2} />}
-                <circle cx={bx + 22} cy={cy} r={3.5} fill="#F59E0B" />
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-        {items.map((it) => (
-          <div key={`ed-${it.id}`} className="space-y-1">
-            <span className="font-bold text-[10.5px] text-slate-800 block truncate">{it.label}</span>
-            <input
-              type="number"
-              min={0}
-              max={500}
-              value={it.count}
-              onChange={(e) => {
-                const v = Math.max(0, Number(e.target.value));
-                setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, count: v } : x)));
-              }}
-              className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold text-xs"
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return <ParetoInteractivePanel />;
 }
 
 /* ============================================================================
@@ -1722,211 +1601,10 @@ function SmedVisual() {
 }
 
 /* ============================================================================
- * 14. DOE — Plan d'expériences 2^3 interactif & Calcul d'effets
+ * 14. DOE / TAGUCHI — Plans L4, L8 (2³), L9 & Tri des essais sur vos études
  * ============================================================================ */
 function DoeVisual() {
-  const presets = [
-    {
-      id: 'chauffe',
-      label: 'Chauffe buse (ΔT °C)',
-      targetGoal: 'min' as const,
-      unit: '°C',
-      yName: 'Écart ΔT (°C)',
-      fA: { name: 'Pas de spire', low: '12 mm', high: '5 mm' },
-      fB: { name: 'Position THC', low: '23 %', high: '50 %' },
-      fC: { name: 'Isolant moule', low: 'Sans', high: 'Avec' },
-      responses: [68, 44, 38, 22, 54, 31, 27, 14],
-    },
-    {
-      id: 'cnc',
-      label: 'Usinage CNC (Ra µm)',
-      targetGoal: 'min' as const,
-      unit: 'µm',
-      yName: 'Rugosité Ra (µm)',
-      fA: { name: 'Vitesse coupe', low: '140 m/min', high: '210 m/min' },
-      fB: { name: 'Avance f', low: '0,18 mm', high: '0,08 mm' },
-      fC: { name: 'Arrosage centre', low: 'Ext.', high: 'Centre 40 bar' },
-      responses: [2.4, 1.9, 1.3, 1.0, 2.0, 1.6, 1.1, 0.75],
-    },
-  ];
-
-  const [goal, setGoal] = useState<'min' | 'max'>('min');
-  const [unit, setUnit] = useState('°C');
-  const [yName, setYName] = useState(presets[0].yName);
-  const [fA, setFA] = useState(presets[0].fA);
-  const [fB, setFB] = useState(presets[0].fB);
-  const [fC, setFC] = useState(presets[0].fC);
-  const [responses, setResponses] = useState<number[]>(presets[0].responses);
-
-  const matrix = [
-    [-1, -1, -1],
-    [1, -1, -1],
-    [-1, 1, -1],
-    [1, 1, -1],
-    [-1, -1, 1],
-    [1, -1, 1],
-    [-1, 1, 1],
-    [1, 1, 1],
-  ];
-
-  const loadPreset = (id: string) => {
-    const p = presets.find((x) => x.id === id);
-    if (!p) return;
-    setGoal(p.targetGoal);
-    setUnit(p.unit);
-    setYName(p.yName);
-    setFA(p.fA);
-    setFB(p.fB);
-    setFC(p.fC);
-    setResponses(p.responses);
-  };
-
-  const calcEffect = (colIdx: number) => {
-    let sumPos = 0;
-    let sumNeg = 0;
-    matrix.forEach((row, rIdx) => {
-      const val = responses[rIdx] ?? 0;
-      if (row[colIdx] === 1) sumPos += val;
-      else sumNeg += val;
-    });
-    return sumPos / 4 - sumNeg / 4;
-  };
-
-  const effA = calcEffect(0);
-  const effB = calcEffect(1);
-  const effC = calcEffect(2);
-  const maxAbs = Math.max(1, Math.abs(effA), Math.abs(effB), Math.abs(effC));
-
-  const bestLevel = (eff: number, f: { low: string; high: string }) => {
-    const wantHigh = goal === 'min' ? eff < 0 : eff > 0;
-    return wantHigh ? `+1 (${f.high})` : `−1 (${f.low})`;
-  };
-
-  const bestResponse =
-    goal === 'min' ? Math.min(...responses) : Math.max(...responses);
-
-  return (
-    <div className="space-y-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold text-slate-600">Cas DOE 2³ :</span>
-          {presets.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => loadPreset(p.id)}
-              className="px-2.5 py-1 text-[11px] font-bold bg-slate-100 hover:bg-sky-100 text-slate-800 border border-slate-300 rounded-md cursor-pointer"
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5">
-          <button
-            type="button"
-            onClick={() => setGoal('min')}
-            className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
-              goal === 'min' ? 'bg-[#0B192C] text-white' : 'text-slate-700'
-            }`}
-          >
-            Minimiser Y
-          </button>
-          <button
-            type="button"
-            onClick={() => setGoal('max')}
-            className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
-              goal === 'max' ? 'bg-[#0B192C] text-white' : 'text-slate-700'
-            }`}
-          >
-            Maximiser Y
-          </button>
-        </div>
-      </div>
-
-      {/* Orthogonal 2^3 Matrix Table */}
-      <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
-        <table className="w-full text-center border-collapse text-[11px]">
-          <thead>
-            <tr className="bg-slate-100 text-slate-800 font-extrabold border-b border-slate-200">
-              <th className="px-2.5 py-2">Essai</th>
-              <th className="px-2.5 py-2">A : {fA.name}</th>
-              <th className="px-2.5 py-2">B : {fB.name}</th>
-              <th className="px-2.5 py-2">C : {fC.name}</th>
-              <th className="px-2.5 py-2 text-sky-900">Mesure Y ({yName})</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {matrix.map((row, idx) => {
-              const yVal = responses[idx];
-              const isBest = yVal === bestResponse;
-              return (
-                <tr key={`doe-r-${idx}`} className={isBest ? 'bg-emerald-50/80' : undefined}>
-                  <td className="px-2.5 py-1.5 font-mono font-extrabold text-slate-700">#{idx + 1}</td>
-                  <td className="px-2.5 py-1.5 font-mono">
-                    {row[0] === -1 ? `−1 (${fA.low})` : `+1 (${fA.high})`}
-                  </td>
-                  <td className="px-2.5 py-1.5 font-mono">
-                    {row[1] === -1 ? `−1 (${fB.low})` : `+1 (${fB.high})`}
-                  </td>
-                  <td className="px-2.5 py-1.5 font-mono">
-                    {row[2] === -1 ? `−1 (${fC.low})` : `+1 (${fC.high})`}
-                  </td>
-                  <td className="px-2.5 py-1.5">
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={yVal}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setResponses((prev) => prev.map((x, i) => (i === idx ? val : x)));
-                      }}
-                      className="w-20 px-2 py-1 text-center font-mono font-bold bg-white border border-slate-300 rounded focus:outline-none focus:border-sky-700"
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Factor Impacts & Optimal Setting */}
-      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-        <p className="font-extrabold text-slate-950">Effets principaux calculés (passage −1 → +1) :</p>
-        <div className="space-y-2">
-          {[
-            { code: 'A', f: fA, eff: effA },
-            { code: 'B', f: fB, eff: effB },
-            { code: 'C', f: fC, eff: effC },
-          ].map((item) => (
-            <div key={item.code} className="grid grid-cols-12 items-center gap-2">
-              <span className="col-span-4 font-bold text-slate-800 truncate">
-                {item.code} · {item.f.name}
-              </span>
-              <div className="col-span-5 h-3.5 bg-white border border-slate-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${
-                    (goal === 'min' ? item.eff < 0 : item.eff > 0) ? 'bg-emerald-600' : 'bg-sky-600'
-                  }`}
-                  style={{ width: `${Math.max(8, (Math.abs(item.eff) / maxAbs) * 100)}%` }}
-                />
-              </div>
-              <span className="col-span-3 text-right font-mono font-bold text-slate-900">
-                {item.eff >= 0 ? `+${item.eff.toFixed(1)}` : item.eff.toFixed(1)} {unit}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-          <span className="font-extrabold">Combinaison optimale recommandée :</span>
-          <span className="font-mono font-bold">
-            A={bestLevel(effA, fA)} · B={bestLevel(effB, fB)} · C={bestLevel(effC, fC)}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
+  return <TaguchiDoePanel />;
 }
 
 /* ============================================================================

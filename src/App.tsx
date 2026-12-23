@@ -321,7 +321,7 @@ export default function App() {
   const [opsInitialTab, setOpsInitialTab] = useState<HubTab>('board');
   const [opsTabNonce, setOpsTabNonce] = useState(0);
   const [methodologyInitialNav, setMethodologyInitialNav] = useState<{
-    tab?: 'flow' | 'library';
+    tab?: 'flow' | 'library' | 'indicators';
     conceptId?: string;
     scenarioId?: string;
     nonce?: number;

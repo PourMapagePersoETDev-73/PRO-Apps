@@ -26,6 +26,7 @@ import digitalTwinImg from '../assets/images/digital_twin_manifold_1795808512031
 import logisticsFlowImg from '../assets/images/logistics_flow_factory_1795808512591.jpg';
 import { PRODUCT_FAMILY_VISUALS } from '../data/defaultOperations';
 import { FluxSchemaView } from './FluxSchemaView';
+import { QualityIndicatorsPanel } from './QualityIndicatorsPanel';
 import type {
   OpsBoardColumn,
   OpsDataFlowDocs,
@@ -2204,6 +2205,11 @@ export function OperationsHubView({
               + Ajouter KPI
             </button>
           </form>
+
+          {/* Pareto 80/20, DPMO & Cp/Cpk linked to industrial studies */}
+          <div className="pt-4 border-t border-slate-300">
+            <QualityIndicatorsPanel />
+          </div>
         </div>
       )}
 

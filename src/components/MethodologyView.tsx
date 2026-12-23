@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -23,18 +24,19 @@ import {
 import type { BuiltinRouteId } from '../types/app';
 import { matchesAllTokens, tokenizeSearchQuery } from '../utils/globalSearchIndex';
 import { MethodologyVisual } from './MethodologyVisuals';
+import { QualityIndicatorsPanel } from './QualityIndicatorsPanel';
 
 interface MethodologyViewProps {
   onNavigate?: (route: BuiltinRouteId) => void;
   initialNav?: {
-    tab?: 'flow' | 'library';
+    tab?: 'flow' | 'library' | 'indicators';
     conceptId?: string;
     scenarioId?: string;
     nonce?: number;
   };
 }
 
-type MethodologyTab = 'flow' | 'library';
+type MethodologyTab = 'flow' | 'library' | 'indicators';
 
 const CONCEPT_CATEGORIES: ('Tous' | MethodCategory)[] = [
   'Tous',
@@ -319,7 +321,7 @@ export function MethodologyView({ onNavigate, initialNav }: MethodologyViewProps
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 border border-slate-300 rounded-xl shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100 border border-slate-300 rounded-xl shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('flow')}
@@ -343,6 +345,18 @@ export function MethodologyView({ onNavigate, initialNav }: MethodologyViewProps
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>2. Définitions &amp; Outils ({METHODOLOGY_CONCEPTS.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('indicators')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'indicators'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-white'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>3. Indicateurs · Pareto, Cpk, 6σ &amp; Taguchi</span>
           </button>
         </div>
       </header>
@@ -1080,6 +1094,11 @@ export function MethodologyView({ onNavigate, initialNav }: MethodologyViewProps
             </section>
           </div>
         </div>
+      )}
+
+      {/* TAB 3: QUALITY INDICATORS (PARETO 80/20, CP/CPK & DPMO + STUDIES) */}
+      {activeTab === 'indicators' && (
+        <QualityIndicatorsPanel onNavigate={onNavigate} />
       )}
     </div>
   );
