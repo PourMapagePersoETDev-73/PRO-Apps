@@ -11,6 +11,7 @@ export type BuiltinRouteId =
   | 'safety-stock'
   | 'modeler-3d'
   | 'injection-3d'
+  | 'rheology'
   | 'planner'
   | 'operations'
   | 'my-scope'

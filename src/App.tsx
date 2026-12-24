@@ -30,6 +30,7 @@ import { HotRunnerRangesView } from './components/HotRunnerRangesView';
 import { Industry40View } from './components/Industry40View';
 import { InteractiveProductView } from './components/InteractiveProductView';
 import { BumperInjection3DView } from './components/BumperInjection3DView';
+import { RheologySimulatorView } from './components/RheologySimulatorView';
 import { JobSearchView, type JobTrackerTabId } from './components/JobSearchView';
 import { LauncherView } from './components/LauncherView';
 import { Modeler3DView } from './components/Modeler3DView';
@@ -184,6 +185,7 @@ function parseUrlState(): {
     appParam === 'safety-stock' ||
     appParam === 'modeler-3d' ||
     appParam === 'injection-3d' ||
+    appParam === 'rheology' ||
     appParam === 'planner' ||
     appParam === 'operations' ||
     appParam === 'my-scope' ||
@@ -968,6 +970,8 @@ export default function App() {
       ? 'Modélisateur 3D Bloc Chaud'
       : activeRoute === 'injection-3d'
       ? 'Simulation presse 3D'
+      : activeRoute === 'rheology'
+      ? 'Simulateur Rhéologie'
       : activeRoute === 'operations'
       ? 'Ordonnancement, Jumeau & Flux'
       : activeRoute === 'my-scope'
@@ -1227,6 +1231,8 @@ export default function App() {
         )}
 
         {activeRoute === 'injection-3d' && <BumperInjection3DView />}
+
+        {activeRoute === 'rheology' && <RheologySimulatorView />}
 
         {activeRoute === 'operations' && (
           <OperationsHubView

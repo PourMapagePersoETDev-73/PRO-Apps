@@ -49,6 +49,11 @@ export const APP_POLE_GROUPS: AppPoleGroup[] = [
         navLabel: 'Simulation presse 3D',
         subtitle: 'Presse complète + bloc chaud 5 buses séquentielles',
       },
+      {
+        route: 'rheology',
+        navLabel: 'Simulateur Rhéologie',
+        subtitle: 'Remplissage Moldflow 2D, P, T°, soudures & η(γ̇)',
+      },
     ],
   },
   {
@@ -198,6 +203,7 @@ const COMPACT_SUMMARIES: Record<string, string> = {
   'nozzle-heating-bench': 'Colliers, THC et profil thermique',
   'modeler-3d': 'Configurateur bloc et passerelle SW',
   'injection-3d': 'Presse coupe et 5 buses',
+  rheology: 'Moldflow 2D, pression et soudures',
   dilatation: 'Calcul ΔL blocs et buses',
   thermobar: 'Tenue Lamé 1200 bar @ 320 °C',
   torque: 'Précharge filets bimatières VDI 2230',

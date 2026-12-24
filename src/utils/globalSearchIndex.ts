@@ -82,6 +82,8 @@ const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
     '3d cao bloc chaud distributeur pointeau colliers vue eclatee threejs export import stl glb gltf obj 3mf ply sldprt sldasm step passerelle solidworks macro vba cotes assemblage dessiner',
   'injection-3d':
     'injection plastique 3d anime presse horizontale complete genouillere vis plastification clapet tremie granules bloc chaud hotrunner 5 buses pointeaux pare chocs voiture automobile cascade sequentielle simultanee ligne soudure moule fermeture ejection refroidissement pp epdm pc abs pa6 gf30 tonnage',
+  rheology:
+    'rheologie moldflow remplissage simulation hele shaw cross wlf viscosite cisaillement pression injection force fermeture tonnage ligne soudure poche air event short shot court shot retassure figeage cascade sequentielle ratio l e pp abs pc pa66 gf30 pom peek',
   dilatation:
     'dilatation thermique delta l longueur acier titane cube2 inox chauffe 260 alesage arbre serrage jeu',
   thermobar:
@@ -379,6 +381,15 @@ function buildDeepSearchEntries(): DeepSearchEntry[] {
       '#EA580C',
       { route: 'injection-3d' },
       'presse injection horizontale vis fourreau clapet tremie bloc chaud hotrunner 5 buses pare chocs voiture automobile 3d anime sequentielle cascade ligne soudure pp epdm pc abs pa6 moule'
+    ),
+    makeEntry(
+      'rheology-moldflow-sim',
+      'Simulateur Rhéologie (style Moldflow)',
+      'Cartes remplissage 2D, pression, température, cisaillement, soudures, air et courbe viscosité η(γ̇)',
+      'Pro Injection · Rhéologie',
+      '#0284C7',
+      { route: 'rheology' },
+      'rheologie moldflow remplissage hele shaw cross wlf viscosite cisaillement pression soudures poches air eventage court shot cascade'
     )
   );
 

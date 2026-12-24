@@ -53,6 +53,10 @@ function getPreviewConfig(app: LauncherAppItem): PreviewConfig {
       return {
         caption: 'Presse complète & Bloc chaud 5 buses séquentielles',
       };
+    case 'rheology':
+      return {
+        caption: 'Moldflow 2D · Remplissage, Pression, Soudures & η(γ̇)',
+      };
     case 'dilatation':
       return {
         imageSrc: thermalGaugeImg,
@@ -323,6 +327,49 @@ function TechnicalBlueprintSvg({ app }: { app: LauncherAppItem }) {
         {/* Label */}
         <text x="160" y="117" fill="#cbd5e1" fontSize="9.2" fontFamily="monospace" textAnchor="middle">
           Simulation presse 3D · Bloc chaud 5 buses
+        </text>
+      </svg>
+    );
+  }
+
+  if (route === 'rheology') {
+    return (
+      <svg viewBox="0 0 320 128" className="w-full h-full" aria-hidden="true">
+        <defs>
+          <radialGradient id="rheoGateL" cx="22%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#1d4ed8" />
+            <stop offset="32%" stopColor="#06b6d4" />
+            <stop offset="58%" stopColor="#22c55e" />
+            <stop offset="80%" stopColor="#facc15" />
+            <stop offset="100%" stopColor="#dc2626" />
+          </radialGradient>
+          <radialGradient id="rheoGateR" cx="78%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="#1d4ed8" />
+            <stop offset="32%" stopColor="#06b6d4" />
+            <stop offset="58%" stopColor="#22c55e" />
+            <stop offset="80%" stopColor="#facc15" />
+            <stop offset="100%" stopColor="#dc2626" />
+          </radialGradient>
+        </defs>
+        <rect width="320" height="128" fill="#091220" />
+        {/* Moldflow part contour */}
+        <rect x="24" y="20" width="136" height="74" rx="10" fill="url(#rheoGateL)" />
+        <rect x="160" y="20" width="136" height="74" rx="10" fill="url(#rheoGateR)" />
+        {/* Cutout obstacle */}
+        <rect x="128" y="42" width="64" height="30" rx="4" fill="#091220" stroke="#e2e8f0" strokeWidth="1" strokeOpacity="0.35" />
+        {/* Isochrone contour rings */}
+        <ellipse cx="72" cy="57" rx="22" ry="18" fill="none" stroke="#0f172a" strokeWidth="1.2" strokeOpacity="0.55" />
+        <ellipse cx="72" cy="57" rx="40" ry="30" fill="none" stroke="#0f172a" strokeWidth="1.2" strokeOpacity="0.45" />
+        <ellipse cx="248" cy="57" rx="22" ry="18" fill="none" stroke="#0f172a" strokeWidth="1.2" strokeOpacity="0.55" />
+        <ellipse cx="248" cy="57" rx="40" ry="30" fill="none" stroke="#0f172a" strokeWidth="1.2" strokeOpacity="0.45" />
+        {/* Weld lines top & bottom */}
+        <line x1="160" y1="20" x2="160" y2="42" stroke="#0f172a" strokeWidth="2.5" />
+        <line x1="160" y1="72" x2="160" y2="94" stroke="#0f172a" strokeWidth="2.5" />
+        {/* HotRunner gates */}
+        <circle cx="72" cy="57" r="6" fill="#f97316" stroke="#fff" strokeWidth="1.8" />
+        <circle cx="248" cy="57" r="6" fill="#f97316" stroke="#fff" strokeWidth="1.8" />
+        <text x="160" y="114" fill="#cbd5e1" fontSize="9.2" fontFamily="monospace" textAnchor="middle">
+          Simulateur Rhéologie · Remplissage &amp; P
         </text>
       </svg>
     );

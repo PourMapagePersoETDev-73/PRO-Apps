@@ -172,6 +172,21 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     createdAt: '2026-01-24T09:11:00.000Z',
   },
   {
+    id: 'app-rheology',
+    title: 'Simulateur Rhéologie',
+    subtitle: 'Remplissage Moldflow 2D, pression, soudures & viscosité',
+    description:
+      'Simulateur d’injection plastique Hele-Shaw 2D (style Moldflow) : cartes arc-en-ciel temps/pression/T°/cisaillement, lignes de soudure, poches d’air, courbe Cross η(γ̇), cascade séquentielle et choix de buse HotRunner.',
+    category: 'Ingénierie',
+    icon: 'activity',
+    accentColor: '#0284C7',
+    isBuiltin: true,
+    builtinRoute: 'rheology',
+    pinned: true,
+    kind: 'builtin',
+    createdAt: '2026-12-24T05:35:00.000Z',
+  },
+  {
     id: 'app-operations',
     title: 'Ordonnancement, Jumeau Entreprise & Simu.',
     subtitle: 'Jumeau Entreprise (Flux) PPTX, Simulateur Injection, Trello & KPI',
