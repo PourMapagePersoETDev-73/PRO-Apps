@@ -46,7 +46,7 @@ export const APP_POLE_GROUPS: AppPoleGroup[] = [
       },
       {
         route: 'injection-3d',
-        navLabel: 'Injection 3D · Presse & Pare-chocs',
+        navLabel: 'Simulation presse 3D',
         subtitle: 'Presse complète + bloc chaud 5 buses séquentielles',
       },
     ],

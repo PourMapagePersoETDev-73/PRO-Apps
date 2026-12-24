@@ -967,7 +967,7 @@ export default function App() {
       : activeRoute === 'modeler-3d'
       ? 'Modélisateur 3D Bloc Chaud'
       : activeRoute === 'injection-3d'
-      ? 'Simulation Injection 3D · Pare-chocs'
+      ? 'Simulation presse 3D'
       : activeRoute === 'operations'
       ? 'Ordonnancement, Jumeau & Flux'
       : activeRoute === 'my-scope'

@@ -373,7 +373,7 @@ function buildDeepSearchEntries(): DeepSearchEntry[] {
     ),
     makeEntry(
       'bumper-injection-3d',
-      'Simulation Presse & Bloc Chaud 3D · Pare-chocs',
+      'Simulation presse 3D',
       'Presse complète en coupe (vis, trémie, genouillère) + bloc chaud HotRunner 5 buses séquentielles',
       'Conception 3D · Injection',
       '#EA580C',

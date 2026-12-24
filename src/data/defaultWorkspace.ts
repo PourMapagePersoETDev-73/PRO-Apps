@@ -158,7 +158,7 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
   },
   {
     id: 'app-injection-3d',
-    title: 'Simulation Presse & Bloc Chaud 3D',
+    title: 'Simulation presse 3D',
     subtitle: 'Presse complète en coupe + 5 buses HotRunner',
     description:
       'Animation 3D temps réel de toute la presse horizontale (genouillère, vis, clapet, colliers, trémie) et du vrai bloc chaud HotRunner 5 buses à obturation sur pare-chocs automobile.',

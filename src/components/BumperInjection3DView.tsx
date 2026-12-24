@@ -308,6 +308,12 @@ export function BumperInjection3DView() {
       metalness: 0.88,
       roughness: 0.24,
     });
+    const barrelShellMat = new THREE.MeshPhysicalMaterial({
+      color: 0x64748b,
+      metalness: 0.82,
+      roughness: 0.3,
+      side: THREE.DoubleSide,
+    });
     const copperTipMat = new THREE.MeshPhysicalMaterial({
       color: 0xd97706,
       metalness: 0.92,
@@ -324,6 +330,7 @@ export function BumperInjection3DView() {
       color: 0xe2e8f0,
       roughness: 0.55,
       metalness: 0.1,
+      side: THREE.DoubleSide,
     });
     const moldFixedMat = new THREE.MeshPhysicalMaterial({
       color: 0x64748b,
@@ -440,16 +447,35 @@ export function BumperInjection3DView() {
       pressGroup.add(coil);
     }
 
-    // Front HMI Operator Console
-    const hmiPedestal = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.15, 0.36), creamCoverMat);
-    hmiPedestal.position.set(0.55, 1.44, 1.56);
-    hmiPedestal.rotation.y = -0.18;
-    pressGroup.add(hmiPedestal);
+    // Standalone HMI Operator Console positioned outside the mold & tie-bars (front-right beside injection bed)
+    const hmiGroup = new THREE.Group();
+    hmiGroup.position.set(2.85, 0, 3.25);
+    hmiGroup.rotation.y = -0.22;
+    pressGroup.add(hmiGroup);
+
+    const hmiBase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.56), darkCastMat);
+    hmiBase.position.set(0, 0.05, 0);
+    hmiBase.castShadow = true;
+    hmiBase.receiveShadow = true;
+    hmiGroup.add(hmiBase);
+
+    const hmiStand = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.18, 0.18), machinedSteelMat);
+    hmiStand.position.set(0, 0.68, -0.02);
+    hmiStand.castShadow = true;
+    hmiGroup.add(hmiStand);
+
+    const hmiPedestal = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.82, 0.32), creamCoverMat);
+    hmiPedestal.position.set(0, 1.56, 0);
+    hmiPedestal.castShadow = true;
+    hmiGroup.add(hmiPedestal);
+
+    const hmiBezel = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.66, 0.04), darkCastMat);
+    hmiBezel.position.set(0, 1.58, 0.155);
+    hmiGroup.add(hmiBezel);
 
     const hmiScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.58), hmiMat);
-    hmiScreen.position.set(0.51, 1.56, 1.75);
-    hmiScreen.rotation.y = -0.18;
-    pressGroup.add(hmiScreen);
+    hmiScreen.position.set(0, 1.58, 0.178);
+    hmiGroup.add(hmiScreen);
 
     // Optional Full Press Closed Safety Hood (visible only in 'press_closed' mode)
     const closedHoodGroup = new THREE.Group();
@@ -688,14 +714,23 @@ export function BumperInjection3DView() {
     );
     hotRunnerGroup.add(trunkMesh);
 
-    // Central Hot Sprue Feed from Machine Nozzle -> Manifold Trunk
+    // Central Hot Sprue Feed from Machine Nozzle -> Manifold Trunk (clear of offset nozzle #3 at z = +0.32)
     const sprueChannel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.055, 0.72, 16),
+      new THREE.CylinderGeometry(0.065, 0.055, 0.80, 16),
       moltenRunnerMat
     );
     sprueChannel.rotation.z = Math.PI / 2;
-    sprueChannel.position.set(1.12, 0.06, 0);
+    sprueChannel.position.set(1.16, 0.055, 0);
     hotRunnerGroup.add(sprueChannel);
+
+    // Sprue manifold inlet collar at the trunk junction (x = 0.78, z = 0)
+    const sprueTee = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.092, 0.092, 0.16, 18),
+      copperTipMat
+    );
+    sprueTee.rotation.z = Math.PI / 2;
+    sprueTee.position.set(0.84, 0.055, 0);
+    hotRunnerGroup.add(sprueTee);
 
     // Locating Ring & Sprue Bushing on fixed platen side
     const locatingRing = new THREE.Mesh(
@@ -703,7 +738,7 @@ export function BumperInjection3DView() {
       copperTipMat
     );
     locatingRing.rotation.z = Math.PI / 2;
-    locatingRing.position.set(1.56, 0.06, 0);
+    locatingRing.position.set(1.56, 0.055, 0);
     hotRunnerGroup.add(locatingRing);
 
     // 5 Stepped HotRunner Valve-Gate Nozzles (Body, Tip, Spiral Heater, Actuator, Moving Valve Pin, Melt Core)
@@ -932,46 +967,47 @@ export function BumperInjection3DView() {
     machNozzle.position.set(1.56, 0, 0);
     injUnitGroup.add(machNozzle);
 
-    // Cutaway Barrel Shell (open front arc pi*0.85 so screw, flights, & melt are visible!)
+    // Cutaway Barrel Shell (open-ended double-sided rear/bottom arc so screw, flights, & melt are cleanly framed)
     const barrelLen = 2.65;
     const barrelOuterGeo = new THREE.CylinderGeometry(
-      0.27,
-      0.27,
+      0.26,
+      0.26,
       barrelLen,
       28,
       1,
-      false,
-      Math.PI * 0.65,
-      Math.PI * 1.15
+      true,
+      Math.PI * 0.62,
+      Math.PI * 1.18
     );
     barrelOuterGeo.rotateZ(Math.PI / 2);
-    const barrelOuter = new THREE.Mesh(barrelOuterGeo, machinedSteelMat);
+    const barrelOuter = new THREE.Mesh(barrelOuterGeo, barrelShellMat);
     barrelOuter.position.set(1.98 + barrelLen / 2, 0, 0);
     injUnitGroup.add(barrelOuter);
 
-    // 5 Ceramic Heater Bands with glowing red heater spots & wires
+    // 5 Ceramic Heater Bands with recessed heating strips attached flush to the band edges
     for (let b = 0; b < 5; b++) {
       const bx = 2.18 + b * 0.48;
       const bandGeo = new THREE.CylinderGeometry(
-        0.31,
-        0.31,
+        0.305,
+        0.305,
         0.32,
         24,
         1,
-        false,
-        Math.PI * 0.68,
-        Math.PI * 1.12
+        true,
+        Math.PI * 0.62,
+        Math.PI * 1.18
       );
       bandGeo.rotateZ(Math.PI / 2);
       const bandMesh = new THREE.Mesh(bandGeo, ceramicBandMat);
       bandMesh.position.set(bx, 0, 0);
       injUnitGroup.add(bandMesh);
 
-      // Glowing red heater elements on cutaway edge
-      [-0.29, 0.29].forEach((hy) => {
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), heaterCoilMat);
-        dot.position.set(bx, hy, 0.14);
-        injUnitGroup.add(dot);
+      // Flush glowing resistive heater strips mounted right on the cutaway band rims
+      [Math.PI * 0.62, Math.PI * 1.8].forEach((theta) => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.028, 0.05), heaterCoilMat);
+        strip.position.set(bx, Math.sin(theta) * 0.305, Math.cos(theta) * 0.305);
+        strip.rotation.x = Math.PI / 2 - theta;
+        injUnitGroup.add(strip);
       });
     }
 
@@ -1012,19 +1048,6 @@ export function BumperInjection3DView() {
     hopperLid.position.set(4.25, 1.88, 0);
     injUnitGroup.add(hopperLid);
 
-    // Vacuum feed hose to hopper lid
-    const vacHoseCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(4.25, 1.9, 0),
-      new THREE.Vector3(4.45, 2.35, -0.35),
-      new THREE.Vector3(5.3, 1.85, -0.8),
-      new THREE.Vector3(5.6, 0.35, -0.9),
-    ]);
-    const vacHose = new THREE.Mesh(
-      new THREE.TubeGeometry(vacHoseCurve, 22, 0.045, 8, false),
-      hoseBlackMat
-    );
-    injUnitGroup.add(vacHose);
-
     // Instanced Polymer Pellets inside Hopper & Feed Throat (120 pellets)
     const pelletCount = 120;
     const pelletMat = new THREE.MeshStandardMaterial({
@@ -1032,27 +1055,27 @@ export function BumperInjection3DView() {
       roughness: 0.45,
     });
     const pelletInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.036, 8, 6),
+      new THREE.SphereGeometry(0.032, 8, 6),
       pelletMat,
       pelletCount
     );
     const pelletSeeds = Array.from({ length: pelletCount }, (_, i) => ({
       phase: (i / pelletCount) * Math.PI * 2,
-      r: 0.06 + ((i * 37) % 100) * 0.0038,
-      yBase: 0.3 + ((i * 53) % 100) * 0.011,
+      radial01: 0.18 + ((i * 37) % 100) * 0.0076,
+      yBase: ((i * 53) % 100) / 100,
       ang: i * 1.73,
     }));
     pelletInst.frustumCulled = false;
     injUnitGroup.add(pelletInst);
 
-    // Dynamic Shot Melt Cushion inside front of barrel (scales with screwPos01!)
+    // Dynamic Cylindrical Shot Melt Cushion inside front of barrel (scales cleanly along X with screwPos01)
     const meltCushionMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: new THREE.Color(0xf59e0b),
       emissiveIntensity: 0.85,
       roughness: 0.25,
     });
-    const meltCushionGeo = new THREE.CylinderGeometry(0.21, 0.21, 1.0, 22);
+    const meltCushionGeo = new THREE.CylinderGeometry(0.175, 0.175, 1.0, 24);
     meltCushionGeo.rotateZ(Math.PI / 2);
     const meltCushion = new THREE.Mesh(meltCushionGeo, meltCushionMat);
     injUnitGroup.add(meltCushion);
@@ -1092,9 +1115,9 @@ export function BumperInjection3DView() {
     screwTip.position.set(0.02, 0, 0);
     screwGroup.add(screwTip);
 
-    // Non-Return Ring Check Valve (slides forward/back slightly relative to screw tip!)
-    const checkRingGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.12, 22, 1, true);
-    checkRingGeo.rotateZ(Math.PI / 2);
+    // Non-Return Ring Check Valve (solid machined collar sliding relative to screw tip)
+    const checkRingGeo = new THREE.TorusGeometry(0.178, 0.028, 12, 24);
+    checkRingGeo.rotateY(Math.PI / 2);
     const checkRing = new THREE.Mesh(checkRingGeo, copperTipMat);
     checkRing.position.set(0.12, 0, 0);
     screwGroup.add(checkRing);
@@ -1248,22 +1271,30 @@ export function BumperInjection3DView() {
       // Non-return check ring slides open (+0.07) while dosing, seals tight (0.14) while injecting
       checkRing.position.x = phase.ringValveSealed ? 0.15 : 0.07;
 
-      // Melt cushion length ahead of screw tip
-      const cushionLen = Math.max(0.06, screwTipX - 2.02);
-      meltCushion.scale.set(1, cushionLen, 1);
-      meltCushion.position.x = 2.02 + cushionLen / 2;
+      // Melt cushion length ahead of screw tip (scale along X axis since geometry was rotated around Z)
+      const cushionLen = Math.max(0.08, screwTipX - 1.98);
+      meltCushion.scale.set(cushionLen, 1, 1);
+      meltCushion.position.x = 1.98 + cushionLen / 2;
 
       // Hydraulic cylinder piston follows screw
       hydPiston.position.x = 4.65 + phase.screwPos01 * maxShotStroke;
 
-      // Animate hopper pellets gently cascading when screw spins
+      // Animate hopper pellets gently cascading strictly inside the throat, cone, and cylinder walls
       const timeSec = nowMs * 0.001;
+      const pelletShift = phase.screwSpinning ? timeSec * 0.28 : 0;
       for (let i = 0; i < pelletCount; i++) {
         const s = pelletSeeds[i];
-        const drift = phase.screwSpinning ? (timeSec * 0.5 + s.phase) % 1 : s.phase % 1;
-        const y = 0.24 + ((s.yBase + (1 - drift) * 0.4) % 1.22);
-        const radius = y < 0.7 ? 0.09 : s.r * Math.min(1, y * 1.1);
-        const angle = s.ang + (phase.screwSpinning ? timeSec * 1.4 : 0);
+        const yNorm = (s.yBase - pelletShift + 1000) % 1;
+        const y = 0.26 + yNorm * 1.42;
+        let maxR = 0.125;
+        if (y >= 0.52 && y < 1.22) {
+          const coneT = (y - 0.52) / 0.7;
+          maxR = 0.125 + coneT * (0.48 - 0.125);
+        } else if (y >= 1.22) {
+          maxR = 0.48;
+        }
+        const radius = Math.min(maxR, s.radial01 * maxR);
+        const angle = s.ang + (phase.screwSpinning ? timeSec * 1.2 : 0);
         _tempPos.set(4.25 + Math.cos(angle) * radius, y, Math.sin(angle) * radius);
         _tempMatrix.compose(_tempPos, _tempQuat, _tempScale);
         pelletInst.setMatrixAt(i, _tempMatrix);
@@ -1416,7 +1447,7 @@ export function BumperInjection3DView() {
           style={{ backgroundColor: 'rgba(11, 19, 34, 0.92)' }}
         >
           <p className="text-[11px] text-sky-400 font-semibold">
-            Presse Injection Horizontale + Bloc Chaud HotRunner (5 Buses)
+            Simulation presse 3D · Bloc Chaud HotRunner (5 Buses)
           </p>
           <h1 className="text-sm font-extrabold mt-0.5 leading-snug">{phaseInfo.label}</h1>
           <p className="text-[11px] text-slate-300 mt-1 leading-snug">{phaseInfo.pedagogyNote}</p>

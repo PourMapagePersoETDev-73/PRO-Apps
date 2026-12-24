@@ -4,12 +4,16 @@ import {
   Clock,
   Compass,
   Download,
+  Lock,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   Search,
   Share2,
   Sparkles,
   Trash2,
+  Unlock,
   Upload,
 } from 'lucide-react';
 import {
@@ -59,13 +63,33 @@ export function LauncherView({
   onOpenAddApp,
   onEditApp,
   onDeleteApp,
+  onTogglePin,
   onExportWorkspace,
   onImportWorkspace,
   onShareWorkspaceUrl,
 }: LauncherViewProps) {
   const [search, setSearch] = useState('');
   const [injectionLogoError, setInjectionLogoError] = useState(false);
+  const [pinsLocked, setPinsLocked] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('launcher_pins_locked') === '1';
+    } catch {
+      return false;
+    }
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const togglePinsLock = () => {
+    setPinsLocked((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('launcher_pins_locked', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const isSearching = search.trim().length > 0;
 
@@ -113,6 +137,9 @@ export function LauncherView({
       .slice(0, 2);
   }, [apps]);
 
+  // Pinned favorite apps
+  const pinnedApps = useMemo(() => apps.filter((a) => a.pinned), [apps]);
+
   // Two domain blocks: Pro Perso & Pro Injection
   const proPersoApps = useMemo(
     () => filteredApps.filter((app) => getLauncherGroupForApp(app) === 'pro_perso'),
@@ -150,28 +177,58 @@ export function LauncherView({
           </div>
         </button>
 
-        {!app.isBuiltin && (
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onEditApp(app)}
-              title="Modifier ce module"
-              aria-label={`Modifier ${app.title}`}
-              className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-200/70 rounded cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onDeleteApp(app.id)}
-              title="Supprimer ce module"
-              aria-label={`Supprimer ${app.title}`}
-              className="p-1 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            disabled={pinsLocked}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!pinsLocked) onTogglePin(app.id);
+            }}
+            title={
+              pinsLocked
+                ? 'Épingles verrouillées (déverrouiller en haut)'
+                : app.pinned
+                  ? 'Retirer des favoris épinglés'
+                  : 'Épingler en haut'
+            }
+            aria-label={app.pinned ? `Désépingler ${app.title}` : `Épingler ${app.title}`}
+            className={`p-1 rounded transition-colors ${
+              pinsLocked
+                ? app.pinned
+                  ? 'text-amber-500/70 cursor-not-allowed'
+                  : 'text-slate-300 opacity-40 cursor-not-allowed'
+                : app.pinned
+                  ? 'text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer'
+                  : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50/80 opacity-65 group-hover:opacity-100 cursor-pointer'
+            }`}
+          >
+            <Pin className={`w-3.5 h-3.5 ${app.pinned ? 'fill-amber-500' : ''}`} />
+          </button>
+
+          {!app.isBuiltin && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEditApp(app)}
+                title="Modifier ce module"
+                aria-label={`Modifier ${app.title}`}
+                className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-200/70 rounded cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteApp(app.id)}
+                title="Supprimer ce module"
+                aria-label={`Supprimer ${app.title}`}
+                className="p-1 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
     );
   };
@@ -261,12 +318,101 @@ export function LauncherView({
         </div>
       </section>
 
-      {/* Top Shortcuts Strip: Récemment utilisés (4) + Récemment installés (2) */}
+      {/* Top Shortcuts Strip: Favoris épinglés + Récemment utilisés (4) + Récemment installés (2) */}
       {!isSearching && (
         <section
-          aria-label="Raccourcis récents"
-          className="bg-[#102642] border border-[#1E3A5F] rounded-xl p-3 sm:p-3.5 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-3.5"
+          aria-label="Favoris épinglés et raccourcis récents"
+          className="bg-[#102642] border border-[#1E3A5F] rounded-xl p-3 sm:p-3.5 shadow-sm space-y-3"
         >
+          {/* Row 1: Favoris épinglés + Lock toggle */}
+          <div className="space-y-2 pb-3 border-b border-white/15">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <h2 className="text-[11px] font-extrabold text-amber-300 flex items-center gap-1.5 tracking-wide">
+                <Pin className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                <span>Favoris épinglés</span>
+                <span className="font-mono text-amber-200/80 font-semibold">({pinnedApps.length})</span>
+              </h2>
+              <button
+                type="button"
+                onClick={togglePinsLock}
+                title={
+                  pinsLocked
+                    ? 'Déverrouiller pour ajouter ou retirer des épingles'
+                    : 'Verrouiller les épingles pour éviter toute modification accidentelle'
+                }
+                aria-pressed={pinsLocked}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer ${
+                  pinsLocked
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/60 hover:bg-amber-500/30'
+                    : 'bg-white/10 text-slate-200 border-white/20 hover:bg-white/20'
+                }`}
+              >
+                {pinsLocked ? (
+                  <>
+                    <Lock className="w-3 h-3" />
+                    <span>Verrouillé</span>
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="w-3 h-3" />
+                    <span>Verrouiller</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {pinnedApps.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {pinnedApps.map((app) => (
+                  <div
+                    key={`pinned-${app.id}`}
+                    className="group relative flex items-center gap-1.5 p-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-400/90 rounded-lg transition-colors min-w-0 shadow-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onLaunchApp(app)}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <ModuleThumbnail
+                        app={app}
+                        className="w-10 h-8 rounded-md shrink-0 border border-amber-200"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-extrabold text-slate-950 truncate leading-tight">
+                          {app.title}
+                        </p>
+                        <p className="text-[10px] font-medium text-amber-900/80 truncate leading-tight">
+                          {getCompactSummaryForApp(app)}
+                        </p>
+                      </div>
+                    </button>
+                    {!pinsLocked && (
+                      <button
+                        type="button"
+                        onClick={() => onTogglePin(app.id)}
+                        title={`Retirer ${app.title} des favoris`}
+                        aria-label={`Désépingler ${app.title}`}
+                        className="p-1 text-amber-700 hover:text-red-700 hover:bg-amber-200/70 rounded shrink-0 cursor-pointer"
+                      >
+                        <PinOff className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="px-2.5 py-2 rounded-lg bg-white/5 border border-dashed border-white/20 text-[11px] text-slate-300 flex items-center gap-2">
+                <Pin className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />
+                <span>
+                  Aucun module épinglé. Cliquez sur la punaise{' '}
+                  <strong className="text-amber-200">épingler</strong> d&apos;une tuile ci-dessous pour la placer ici.
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Row 2: 4 Recently Used + 2 Recently Installed */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           {/* 4 Recently Used */}
           <div className="lg:col-span-8 space-y-2">
             <div className="flex items-center justify-between px-0.5">
@@ -333,6 +479,7 @@ export function LauncherView({
                 </button>
               ))}
             </div>
+          </div>
           </div>
         </section>
       )}

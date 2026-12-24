@@ -1359,7 +1359,7 @@ export function Modeler3DView({
                 className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
               >
                 <Car className="w-3.5 h-3.5" />
-                <span>Simu. Injection Pare-chocs →</span>
+                <span>Simulation presse 3D →</span>
               </button>
             )}
           </div>

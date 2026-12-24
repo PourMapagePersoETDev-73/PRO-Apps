@@ -261,32 +261,68 @@ function TechnicalBlueprintSvg({ app }: { app: LauncherAppItem }) {
     return (
       <svg viewBox="0 0 320 128" className="w-full h-full" aria-hidden="true">
         <defs>
-          <linearGradient id="bumperMelt" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#1e293b" />
-            <stop offset="35%" stopColor="#ea580c" />
-            <stop offset="50%" stopColor="#fb923c" />
-            <stop offset="65%" stopColor="#ea580c" />
-            <stop offset="100%" stopColor="#1e293b" />
+          <linearGradient id="pressBedGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#1e6f56" />
+            <stop offset="100%" stopColor="#134e3d" />
+          </linearGradient>
+          <linearGradient id="barrelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#e2e8f0" />
+            <stop offset="50%" stopColor="#94a3b8" />
+            <stop offset="100%" stopColor="#475569" />
           </linearGradient>
         </defs>
         <rect width="320" height="128" fill="#07111F" />
-        {/* Mold cavity silhouette */}
-        <path
-          d="M36 74 Q64 42, 160 38 Q256 42, 284 74 L276 92 Q248 70, 160 68 Q72 70, 44 92 Z"
-          fill="url(#bumperMelt)"
-          fillOpacity="0.88"
-          stroke="#38bdf8"
-          strokeWidth="1.5"
-        />
-        {/* 5 sequential gates */}
-        {[72, 116, 160, 204, 248].map((gx, i) => (
-          <g key={gx}>
-            <line x1={gx} y1="18" x2={gx} y2="41" stroke="#fbbf24" strokeWidth="2.2" />
-            <circle cx={gx} cy="41" r={i === 2 ? 4 : 2.8} fill="#fb923c" />
+        {/* Machine base bed */}
+        <rect x="22" y="82" width="276" height="20" rx="3" fill="url(#pressBedGrad)" stroke="#34d399" strokeWidth="0.8" strokeOpacity="0.45" />
+        <rect x="196" y="72" width="96" height="11" rx="2" fill="#185c48" />
+        {/* Hydraulic oil window */}
+        <rect x="226" y="87" width="44" height="8" rx="1.5" fill="#84cc16" fillOpacity="0.8" />
+        {/* Clamping cylinder & tailstock platen */}
+        <rect x="16" y="47" width="20" height="14" rx="2" fill="#1e6f56" stroke="#64748b" strokeWidth="0.8" />
+        <rect x="36" y="28" width="14" height="54" rx="2" fill="#334155" stroke="#64748b" strokeWidth="0.9" />
+        {/* Tie bars */}
+        <rect x="50" y="32" width="96" height="4.5" fill="#cbd5e1" />
+        <rect x="50" y="71.5" width="96" height="4.5" fill="#cbd5e1" />
+        {/* Toggle arms */}
+        <line x1="50" y1="45" x2="72" y2="38" stroke="#cbd5e1" strokeWidth="3.5" strokeLinecap="round" />
+        <line x1="72" y1="38" x2="94" y2="45" stroke="#cbd5e1" strokeWidth="3.5" strokeLinecap="round" />
+        <line x1="50" y1="63" x2="72" y2="70" stroke="#cbd5e1" strokeWidth="3.5" strokeLinecap="round" />
+        <line x1="72" y1="70" x2="94" y2="63" stroke="#cbd5e1" strokeWidth="3.5" strokeLinecap="round" />
+        <line x1="36" y1="54" x2="72" y2="54" stroke="#e2e8f0" strokeWidth="3" />
+        {/* Moving platen */}
+        <rect x="94" y="28" width="13" height="54" rx="2" fill="#334155" stroke="#64748b" strokeWidth="0.9" />
+        {/* Mold cavity (core + cavity + hotrunner) */}
+        <rect x="107" y="37" width="18" height="34" fill="#38bdf8" fillOpacity="0.26" stroke="#38bdf8" strokeWidth="1.2" />
+        <rect x="125" y="37" width="21" height="34" fill="#fb923c" fillOpacity="0.24" stroke="#f59e0b" strokeWidth="1.2" />
+        {/* Hot melt runner */}
+        <line x1="125" y1="43" x2="125" y2="65" stroke="#fbbf24" strokeWidth="2.5" />
+        <line x1="146" y1="54" x2="178" y2="54" stroke="#f59e0b" strokeWidth="3" />
+        {/* Fixed platen */}
+        <rect x="146" y="28" width="15" height="54" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="0.9" />
+        {/* Injection barrel + nozzle + ceramic heater bands */}
+        <polygon points="161,54 176,47 176,61" fill="#d97706" />
+        <rect x="176" y="46" width="90" height="16" rx="2" fill="url(#barrelGrad)" stroke="#475569" strokeWidth="0.8" />
+        {[184, 200, 216, 232].map((bx) => (
+          <g key={bx}>
+            <rect x={bx} y="44" width="10" height="20" rx="1" fill="#f8fafc" stroke="#94a3b8" strokeWidth="0.7" />
+            <rect x={bx + 2} y="44" width="6" height="2" fill="#f97316" />
           </g>
         ))}
-        <text x="160" y="109" fill="#cbd5e1" fontSize="9.5" fontFamily="monospace" textAnchor="middle">
-          Presse + Bloc Chaud 5 buses · PP+EPDM 230 °C
+        {/* Screw drive motor */}
+        <rect x="266" y="43" width="32" height="22" rx="3" fill="#475569" stroke="#94a3b8" strokeWidth="0.8" />
+        <rect x="272" y="47" width="18" height="14" rx="1.5" fill="#84cc16" fillOpacity="0.65" />
+        {/* Hopper + granules */}
+        <polygon points="246,45 262,45 272,22 236,22" fill="#cbd5e1" fillOpacity="0.28" stroke="#cbd5e1" strokeWidth="1" />
+        <rect x="236" y="12" width="36" height="10" rx="1" fill="#cbd5e1" fillOpacity="0.2" stroke="#cbd5e1" strokeWidth="1" />
+        <rect x="234" y="10" width="40" height="3" rx="1" fill="#334155" />
+        <circle cx="246" cy="27" r="2.1" fill="#fde047" />
+        <circle cx="254" cy="24" r="2.1" fill="#facc15" />
+        <circle cx="261" cy="29" r="2.1" fill="#fde047" />
+        <circle cx="252" cy="34" r="2.1" fill="#facc15" />
+        <circle cx="254" cy="40" r="2" fill="#fde047" />
+        {/* Label */}
+        <text x="160" y="117" fill="#cbd5e1" fontSize="9.2" fontFamily="monospace" textAnchor="middle">
+          Simulation presse 3D · Bloc chaud 5 buses
         </text>
       </svg>
     );
