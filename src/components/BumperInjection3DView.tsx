@@ -752,24 +752,25 @@ export function BumperInjection3DView() {
       hotRunnerGroup.add(dropGroup);
 
       const nozzleLen = Math.max(0.45, 0.76 - drop.tipX);
+      const bodyLen = Math.max(0.32, nozzleLen - 0.07);
 
       // Horizontal melt branch inside nozzle bore
       const boreMelt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.024, nozzleLen, 12),
+        new THREE.CylinderGeometry(0.028, 0.024, bodyLen, 12),
         moltenRunnerMat
       );
       boreMelt.rotation.z = Math.PI / 2;
-      boreMelt.position.set(drop.tipX + nozzleLen / 2, 0, 0);
+      boreMelt.position.set(drop.tipX + 0.07 + bodyLen / 2, 0, 0);
       dropGroup.add(boreMelt);
 
-      // Stepped Steel Nozzle Housing (LatheGeometry rotated horizontally along X)
+      // Stepped Steel Nozzle Housing (LatheGeometry rotated horizontally along X, stopping behind CuBe2 tip)
       const lathePts = [
         new THREE.Vector2(0.032, 0),
         new THREE.Vector2(0.068, 0.08),
-        new THREE.Vector2(0.068, nozzleLen - 0.16),
-        new THREE.Vector2(0.098, nozzleLen - 0.12),
-        new THREE.Vector2(0.098, nozzleLen),
-        new THREE.Vector2(0.032, nozzleLen),
+        new THREE.Vector2(0.068, bodyLen - 0.14),
+        new THREE.Vector2(0.095, bodyLen - 0.10),
+        new THREE.Vector2(0.095, bodyLen),
+        new THREE.Vector2(0.032, bodyLen),
       ];
       const nzBodyGeo = new THREE.LatheGeometry(lathePts, 22);
       nzBodyGeo.rotateZ(Math.PI / 2);
@@ -777,18 +778,18 @@ export function BumperInjection3DView() {
       nzBody.position.set(0.76, 0, 0);
       dropGroup.add(nzBody);
 
-      // CuBe2 Nozzle Tip pointing at bumper gate
+      // CuBe2 Nozzle Tip protruding forward to land exactly flush on bumper outer surface (x = drop.tipX)
       const tipGeo = new THREE.CylinderGeometry(0.018, 0.056, 0.14, 18);
       tipGeo.rotateZ(Math.PI / 2);
       const tipMesh = new THREE.Mesh(tipGeo, copperTipMat);
-      tipMesh.position.set(drop.tipX + 0.05, 0, 0);
+      tipMesh.position.set(drop.tipX + 0.07, 0, 0);
       dropGroup.add(tipMesh);
 
       // Helical Heater Coil around each HotRunner Nozzle
       const coilPts: THREE.Vector3[] = [];
       const turns = 6;
       const steps = turns * 10;
-      const startX = drop.tipX + 0.14;
+      const startX = drop.tipX + 0.18;
       const endX = 0.62;
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
@@ -830,12 +831,12 @@ export function BumperInjection3DView() {
       nozzleRingMats.push(ringMat);
       const gateRing = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.016, 8, 18), ringMat);
       gateRing.rotation.y = Math.PI / 2;
-      gateRing.position.set(drop.tipX + 0.12, 0, 0);
+      gateRing.position.set(drop.tipX + 0.14, 0, 0);
       dropGroup.add(gateRing);
 
-      // Active melt jet sphere bridging nozzle tip -> bumper gate
-      const jet = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), moltenRunnerMat);
-      jet.position.set(drop.tipX - 0.01, 0, 0);
+      // Active melt jet sphere seated right at the gate contact on bumper outer face
+      const jet = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), moltenRunnerMat);
+      jet.position.set(drop.tipX + 0.005, 0, 0);
       dropGroup.add(jet);
       gateJetMeshes.push(jet);
     });
@@ -1246,11 +1247,11 @@ export function BumperInjection3DView() {
         const isOpen = phase.activeGateIndices.includes(idx);
         nozzleRingMats[idx].emissiveIntensity = isOpen ? 1.8 : 0.06;
         nozzleRingMats[idx].color.setHex(isOpen ? 0xfb923c : 0x475569);
-        // Retract valve pin (+X) when gate open; close flush (-X) when shut
+        // Retract valve pin (+X) when gate open; close flush at bumper outer skin when shut
         valvePinMeshes[idx].position.x =
           HOTRUNNER_DROPS[idx].tipX +
           (Math.max(0.45, 0.76 - HOTRUNNER_DROPS[idx].tipX) + 0.24) / 2 +
-          (isOpen ? 0.16 : -0.01);
+          (isOpen ? 0.16 : 0.005);
         gateJetMeshes[idx].visible = isOpen && phase.id === 'inject';
       });
 

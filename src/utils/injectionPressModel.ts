@@ -71,12 +71,13 @@ export interface NozzleDropDef {
 
 // 5 stepped HotRunner valve-gate drops matching wrap-around bumper geometry
 // Central drop #3 is offset laterally (+0.32) to stay clear of the central sprue melt inlet at z = 0
+// Each tipX matches the exact outer (+X) surface of evalBumperSurface at (z, yOffset)
 export const HOTRUNNER_DROPS: NozzleDropDef[] = [
-  { id: 1, z: -1.72, yOffset: -0.06, tipX: -0.44, seqOpenAt: 0.46 },
-  { id: 2, z: -0.88, yOffset: 0.04, tipX: -0.10, seqOpenAt: 0.21 },
-  { id: 3, z: 0.32, yOffset: 0.06, tipX: 0.02, seqOpenAt: 0.0 },
-  { id: 4, z: 0.88, yOffset: 0.04, tipX: -0.10, seqOpenAt: 0.21 },
-  { id: 5, z: 1.72, yOffset: -0.06, tipX: -0.44, seqOpenAt: 0.46 },
+  { id: 1, z: -1.72, yOffset: -0.06, tipX: -0.132, seqOpenAt: 0.46 },
+  { id: 2, z: -0.88, yOffset: 0.04, tipX: 0.082, seqOpenAt: 0.21 },
+  { id: 3, z: 0.32, yOffset: 0.06, tipX: 0.122, seqOpenAt: 0.0 },
+  { id: 4, z: 0.88, yOffset: 0.04, tipX: 0.082, seqOpenAt: 0.21 },
+  { id: 5, z: 1.72, yOffset: -0.06, tipX: -0.132, seqOpenAt: 0.46 },
 ];
 
 export interface CyclePhaseInfo {
