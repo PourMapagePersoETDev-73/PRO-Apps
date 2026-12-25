@@ -52,6 +52,8 @@ import {
 } from './components/calculators/NozzleHeatingBenchView';
 import { SafetyStockView } from './components/calculators/SafetyStockView';
 import { MethodologyView } from './components/MethodologyView';
+import { QualityIsoView, type QualityIsoTabId } from './components/QualityIsoView';
+import { A3ManagementView, type A3TabId } from './components/A3ManagementView';
 import { TopNav, type CloudSyncStatus } from './components/TopNav';
 import type { DeepSearchTarget } from './utils/globalSearchIndex';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -190,6 +192,8 @@ function parseUrlState(): {
     appParam === 'operations' ||
     appParam === 'my-scope' ||
     appParam === 'methodology' ||
+    appParam === 'quality-iso' ||
+    appParam === 'a3-management' ||
     appParam === 'company' ||
     appParam === 'company-finance' ||
     appParam === 'industry-40' ||
@@ -326,6 +330,16 @@ export default function App() {
     tab?: 'flow' | 'library' | 'indicators';
     conceptId?: string;
     scenarioId?: string;
+    nonce?: number;
+  }>({});
+  const [qualityInitialNav, setQualityInitialNav] = useState<{
+    tab?: QualityIsoTabId;
+    standardId?: string;
+    nonce?: number;
+  }>({});
+  const [a3InitialNav, setA3InitialNav] = useState<{
+    tab?: A3TabId;
+    sheetId?: string;
     nonce?: number;
   }>({});
   const [cvInitialNav, setCvInitialNav] = useState<{
@@ -802,6 +816,18 @@ export default function App() {
         scenarioId: target.scenarioId,
         nonce: Date.now() + Math.random(),
       });
+    } else if (target.route === 'quality-iso') {
+      setQualityInitialNav({
+        tab: target.qualityTab,
+        standardId: target.standardId,
+        nonce: Date.now() + Math.random(),
+      });
+    } else if (target.route === 'a3-management') {
+      setA3InitialNav({
+        tab: target.a3Tab,
+        sheetId: target.a3SheetId,
+        nonce: Date.now() + Math.random(),
+      });
     } else if (target.route === 'nozzle-heating-bench' && target.benchTab) {
       setBenchInitialTab(target.benchTab);
       setBenchTabNonce((n) => n + 1);
@@ -978,6 +1004,10 @@ export default function App() {
       ? 'Mon Flux & Périmètre'
       : activeRoute === 'methodology'
       ? 'Méthodologie & Outils'
+      : activeRoute === 'quality-iso'
+      ? 'Qualité & Normes ISO'
+      : activeRoute === 'a3-management'
+      ? 'Démarche A3 & Planches 2025'
       : activeRoute === 'company'
       ? 'Groupe HotRunner, Atelier & Énergie'
       : activeRoute === 'company-finance'
@@ -1321,6 +1351,24 @@ export default function App() {
         {activeRoute === 'methodology' && (
           <MethodologyView
             initialNav={methodologyInitialNav}
+            onNavigate={(route) => navigateTo(route, null, false)}
+          />
+        )}
+
+        {activeRoute === 'quality-iso' && (
+          <QualityIsoView
+            initialTab={qualityInitialNav.tab}
+            initialStandardId={qualityInitialNav.standardId}
+            tabNonce={qualityInitialNav.nonce}
+            onNavigate={(route) => navigateTo(route, null, false)}
+          />
+        )}
+
+        {activeRoute === 'a3-management' && (
+          <A3ManagementView
+            initialTab={a3InitialNav.tab}
+            initialSheetId={a3InitialNav.sheetId}
+            tabNonce={a3InitialNav.nonce}
             onNavigate={(route) => navigateTo(route, null, false)}
           />
         )}

@@ -166,6 +166,16 @@ export const APP_POLE_GROUPS: AppPoleGroup[] = [
         subtitle: 'Emploi, taille arbres, To-Do & Widget PC',
       },
       {
+        route: 'quality-iso',
+        navLabel: 'Qualité & Normes ISO',
+        subtitle: 'ISO 9001, 14001, 45001, IATF 16949 & audits',
+      },
+      {
+        route: 'a3-management',
+        navLabel: 'Démarche A3 & 2025',
+        subtitle: 'Méthode Lean + 6 planches RUNIPSYS au propre',
+      },
+      {
         route: 'my-scope',
         navLabel: 'Mon Flux & Périmètre',
         subtitle: 'Rôle transverse & passerelle CAO→ERP',
@@ -187,6 +197,8 @@ const PRO_PERSO_ROUTES = new Set<BuiltinRouteId>([
   'job-tracker',
   'unified-calendar',
   'methodology',
+  'quality-iso',
+  'a3-management',
   'my-scope',
   'planner',
 ]);
@@ -196,6 +208,8 @@ const COMPACT_SUMMARIES: Record<string, string> = {
   'job-tracker': 'Classement /10, relances et offres',
   'unified-calendar': 'Emploi, jardin, To-Do, widget PC',
   methodology: 'Kraljic, ANOVA, AMDEC et flux',
+  'quality-iso': 'ISO 9001, 14001, IATF et audits',
+  'a3-management': 'Méthode Lean et 6 A3 2025',
   'my-scope': 'Rôle transverse CAO vers ERP',
   planner: 'Kanban et jalons projets techniques',
   'interactive-product': 'Sélecteur buses A–D et gammes',

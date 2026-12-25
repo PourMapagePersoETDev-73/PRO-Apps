@@ -16,6 +16,8 @@ export type BuiltinRouteId =
   | 'operations'
   | 'my-scope'
   | 'methodology'
+  | 'quality-iso'
+  | 'a3-management'
   | 'company'
   | 'company-finance'
   | 'industry-40'

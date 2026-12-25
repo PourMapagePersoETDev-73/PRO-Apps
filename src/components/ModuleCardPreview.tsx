@@ -85,6 +85,14 @@ function getPreviewConfig(app: LauncherAppItem): PreviewConfig {
         imageSrc: moduleMethodologyChartsImg,
         caption: 'Kraljic, ANOVA, APS, BPM & Flux',
       };
+    case 'quality-iso':
+      return {
+        caption: 'ISO 9001 · 14001 · 45001 · IATF 16949 · Audits',
+      };
+    case 'a3-management':
+      return {
+        caption: 'Démarche Lean · 6 planches RUNIPSYS 2025 au propre',
+      };
     case 'my-scope':
       return {
         caption: 'SolidWorks → Access → Cegid PMI',
@@ -462,6 +470,78 @@ function TechnicalBlueprintSvg({ app }: { app: LauncherAppItem }) {
         <text x="204" y="53" fill="#CBD5E1" fontSize="8.5" fontFamily="monospace">[ ] Relancer offres</text>
         <text x="204" y="69" fill="#CBD5E1" fontSize="8.5" fontFamily="monospace">[ ] Taille pommiers</text>
         <text x="204" y="85" fill="#CBD5E1" fontSize="8.5" fontFamily="monospace">[x] Export .CMD/.HTA</text>
+      </svg>
+    );
+  }
+
+  if (route === 'quality-iso') {
+    return (
+      <svg viewBox="0 0 320 128" className="w-full h-full" aria-hidden="true">
+        <rect width="320" height="128" fill="#07111F" />
+        {/* PDCA mini wheel on the left */}
+        <g transform="translate(68 58)">
+          <path d="M0,0 L0,-34 A34,34 0 0,1 34,0 Z" fill="#0284C7" stroke="#07111F" strokeWidth="2" />
+          <path d="M0,0 L34,0 A34,34 0 0,1 0,34 Z" fill="#059669" stroke="#07111F" strokeWidth="2" />
+          <path d="M0,0 L0,34 A34,34 0 0,1 -34,0 Z" fill="#D97706" stroke="#07111F" strokeWidth="2" />
+          <path d="M0,0 L-34,0 A34,34 0 0,1 0,-34 Z" fill="#DC2626" stroke="#07111F" strokeWidth="2" />
+          <circle cx="0" cy="0" r="14" fill="#0B192C" stroke="#FFFFFF" strokeWidth="1.5" />
+          <text x="0" y="3" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="800">PDCA</text>
+        </g>
+        {/* Standard badges on the right */}
+        <g fontFamily="monospace" fontSize="9.5" fontWeight="800">
+          <rect x="122" y="20" width="84" height="22" rx="4" fill="#0C4A6E" stroke="#38BDF8" />
+          <text x="164" y="34" fill="#E0F2FE" textAnchor="middle">ISO 9001</text>
+
+          <rect x="214" y="20" width="84" height="22" rx="4" fill="#064E3B" stroke="#34D399" />
+          <text x="256" y="34" fill="#D1FAE5" textAnchor="middle">ISO 14001</text>
+
+          <rect x="122" y="48" width="84" height="22" rx="4" fill="#78350F" stroke="#FBBF24" />
+          <text x="164" y="62" fill="#FEF3C7" textAnchor="middle">ISO 45001</text>
+
+          <rect x="214" y="48" width="84" height="22" rx="4" fill="#1E3A8A" stroke="#60A5FA" />
+          <text x="256" y="62" fill="#DBEAFE" textAnchor="middle">IATF 16949</text>
+
+          <rect x="122" y="76" width="84" height="22" rx="4" fill="#134E4A" stroke="#2DD4BF" />
+          <text x="164" y="90" fill="#CCFBF1" textAnchor="middle">ISO 50001</text>
+
+          <rect x="214" y="76" width="84" height="22" rx="4" fill="#4C1D95" stroke="#A78BFA" />
+          <text x="256" y="90" fill="#EDE9FE" textAnchor="middle">ISO 19011</text>
+        </g>
+        <text x="160" y="116" fill="#94A3B8" fontSize="9" fontFamily="monospace" textAnchor="middle">
+          Matrice HLS §4→10 · Checklist Audit QSE
+        </text>
+      </svg>
+    );
+  }
+
+  if (route === 'a3-management') {
+    return (
+      <svg viewBox="0 0 320 128" className="w-full h-full" aria-hidden="true">
+        <rect width="320" height="128" fill="#07111F" />
+        {/* A3 sheet frame */}
+        <rect x="22" y="14" width="276" height="86" rx="5" fill="#0F223D" stroke="#34D399" strokeWidth="1.2" />
+        {/* Top bar */}
+        <rect x="30" y="21" width="260" height="11" rx="2" fill="#1E293B" />
+        <text x="36" y="29.5" fill="#34D399" fontSize="7.5" fontFamily="monospace" fontWeight="800">
+          A3 · 2025 · STRATÉGIE | R&amp;D | RHÉO | ACHATS | PT/IT | QC
+        </text>
+        {/* Left column boxes (Plan) */}
+        <rect x="30" y="37" width="108" height="24" rx="2" fill="#172554" stroke="#38BDF8" strokeWidth="0.9" />
+        <text x="36" y="47" fill="#7DD3FC" fontSize="7" fontFamily="monospace" fontWeight="700">CONTEXTE &amp; KPIs</text>
+        <rect x="36" y="51" width="54" height="5" rx="1.5" fill="#38BDF8" />
+        <rect x="30" y="66" width="108" height="26" rx="2" fill="#172554" stroke="#F59E0B" strokeWidth="0.9" />
+        <text x="36" y="76" fill="#FDE68A" fontSize="7" fontFamily="monospace" fontWeight="700">SWOT / RISQUES</text>
+        <rect x="36" y="80" width="76" height="4" rx="1.5" fill="#F59E0B" opacity="0.8" />
+        {/* Right column clean Gantt */}
+        <rect x="146" y="37" width="144" height="55" rx="2" fill="#0B192C" stroke="#475569" strokeWidth="0.9" />
+        <text x="152" y="47" fill="#CBD5E1" fontSize="7" fontFamily="monospace" fontWeight="700">PLAN D&apos;ACTIONS · J → D</text>
+        <rect x="152" y="53" width="68" height="6" rx="2" fill="#10B981" />
+        <rect x="176" y="63" width="84" height="6" rx="2" fill="#F59E0B" />
+        <rect x="192" y="73" width="88" height="6" rx="2" fill="#F43F5E" />
+        <rect x="152" y="83" width="128" height="4" rx="2" fill="#38BDF8" opacity="0.7" />
+        <text x="160" y="116" fill="#94A3B8" fontSize="9" fontFamily="monospace" textAnchor="middle">
+          6 Planches 2025 au propre · Gantt &amp; Pareto FNC
+        </text>
       </svg>
     );
   }

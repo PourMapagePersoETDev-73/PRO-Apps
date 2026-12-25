@@ -9,6 +9,7 @@ import {
 } from '../data/interactiveProductData';
 import { METHOD_SCENARIOS, METHODOLOGY_CONCEPTS } from '../data/methodologyData';
 import { MATERIALS as THERMOBAR_MATERIALS } from '../data/thermobarMaterials';
+import { A3_SHEETS_2025, ISO_STANDARDS } from '../data/qualityAndA3Data';
 import type { BuiltinRouteId, LauncherAppItem } from '../types/app';
 
 export interface DeepSearchTarget {
@@ -31,6 +32,10 @@ export interface DeepSearchTarget {
   situationId?: string;
   jobTab?: 'ranking' | 'excel' | 'submit' | 'planning';
   calendarTab?: 'calendar' | 'garden' | 'todos' | 'widget';
+  qualityTab?: 'standards' | 'hls-pdca' | 'audit';
+  standardId?: string;
+  a3Tab?: 'sheets' | 'method' | 'synthesis';
+  a3SheetId?: string;
 }
 
 export interface DeepSearchEntry {
@@ -96,6 +101,10 @@ const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
     'lz ratio dilatation frettage jeu fuite matiere buse 2 parties solidworks rdm demi dilatation 125 ecrou pression contact',
   methodology:
     'methodologie boite a outils kraljic anova aps bpm bpmn amdec iec 60812 ipr msp spc cpk cp vsm pareto abc 80 20 ishikawa 5m 5 pourquoi 8d 5s smed kanban bete a cornes apte pieuvre qqoqccp plan d experience doe taguchi l4 l8 l9 factoriel equipe projet raci securite iso 12100 loto consignation duerp ergonomie',
+  'quality-iso':
+    'qualite normes iso 9001 14001 45001 19011 50001 13485 27001 iatf 16949 smq sme sst qse hls pdca deming audit interne checklist ppap apqp msa spc fnc capa',
+  'a3-management':
+    'a3 demarche toyota lean hoshin kanri runipsys 2025 strategie r&d std rheologie be achats logistique montage portugal italie qc fnc gantt swot excel megatech brevets',
   'my-scope':
     'flux perimetre role transverse solidworks access cegid pmi erp france italie portugal alberto ottaviani standardisation nomenclature',
   operations:
@@ -622,6 +631,35 @@ function buildDeepSearchEntries(): DeepSearchEntry[] {
       'to do list notes rapides memos widget bureau windows pc cmd hta compact'
     )
   );
+
+  // 11. Quality & ISO Standards + A3 2025 Sheets
+  for (const std of ISO_STANDARDS) {
+    entries.push(
+      makeEntry(
+        `iso-${std.id}`,
+        `${std.code} · ${std.title}`,
+        `${std.domain} · ${std.shortTag}`,
+        'Qualité · ISO',
+        std.accentColor,
+        { route: 'quality-iso', qualityTab: 'standards', standardId: std.id },
+        `${std.summary} ${std.whyItMatters} ${std.runipsysParallel} ${std.keyPrinciples.join(' ')}`
+      )
+    );
+  }
+
+  for (const sh of A3_SHEETS_2025) {
+    entries.push(
+      makeEntry(
+        `a3-${sh.id}`,
+        sh.title,
+        `Pilote ${sh.pilot} · ${sh.actions.length} actions · ${sh.cadence}`,
+        'Démarche A3 · 2025',
+        sh.accentColor,
+        { route: 'a3-management', a3Tab: 'sheets', a3SheetId: sh.id },
+        `${sh.tabName} ${sh.context} ${sh.highlights.join(' ')} ${sh.actions.map((a) => `${a.title} ${a.cleanNote}`).join(' ')}`
+      )
+    );
+  }
 
   return entries;
 }
