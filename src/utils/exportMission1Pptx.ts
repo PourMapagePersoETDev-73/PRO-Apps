@@ -1,0 +1,1490 @@
+import PptxGenJS from 'pptxgenjs';
+import {
+  computeDecisionMatrixTotals,
+  computeMarginMetrics,
+  computeParetoSeries,
+  type Mission1K2025State,
+} from '../data/mission1K2025Data';
+
+const COLORS = {
+  navy: '0B192C',
+  teal: '0F5C6E',
+  tealLight: 'E6F2F4',
+  orange: 'D95D1E',
+  orangeSoft: 'FFF4E8',
+  orangeBorder: 'D97706',
+  slate: '334155',
+  slateMuted: '64748B',
+  line: 'CBD5E1',
+  bgSoft: 'EDF4F6',
+  white: 'FFFFFF',
+  green: '047857',
+  blue: '2563EB',
+  gold: 'EAB308',
+};
+
+const FONT = 'Calibri';
+const FONT_TITLE = 'Georgia';
+
+function formatEur(val: number): string {
+  return `${val.toLocaleString('fr-FR')} €`;
+}
+
+function addSlideChrome(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  eyebrow: string,
+  title: string,
+  badge: string,
+  badgeDesc: string,
+  pageNumber: number,
+  footer: string,
+  showInnerCard = true
+) {
+  slide.background = { color: COLORS.white };
+
+  slide.addText(eyebrow, {
+    x: 0.45,
+    y: 0.22,
+    w: 11.8,
+    h: 0.26,
+    fontSize: 9.5,
+    bold: true,
+    color: COLORS.orange,
+    fontFace: FONT,
+  });
+
+  slide.addText(title, {
+    x: 0.45,
+    y: 0.46,
+    w: 12.4,
+    h: 0.48,
+    fontSize: 21,
+    bold: true,
+    color: COLORS.navy,
+    fontFace: FONT_TITLE,
+  });
+
+  slide.addShape(pptx.ShapeType.line, {
+    x: 0.45,
+    y: 0.96,
+    w: 12.43,
+    h: 0,
+    line: { color: COLORS.line, width: 1 },
+  });
+
+  if (showInnerCard) {
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.45,
+      y: 1.08,
+      w: 12.43,
+      h: 5.82,
+      rectRadius: 0.1,
+      fill: { color: COLORS.bgSoft },
+      line: { color: COLORS.line, width: 0.75 },
+    });
+  }
+
+  if (badge) {
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.68,
+      y: 1.24,
+      w: 2.15,
+      h: 0.42,
+      rectRadius: 0.14,
+      fill: { color: COLORS.teal },
+      line: { color: COLORS.teal, width: 0 },
+    });
+    slide.addText(badge, {
+      x: 0.68,
+      y: 1.24,
+      w: 2.15,
+      h: 0.42,
+      fontSize: 10,
+      bold: true,
+      color: COLORS.white,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT,
+    });
+    slide.addText(badgeDesc, {
+      x: 2.98,
+      y: 1.24,
+      w: 9.6,
+      h: 0.42,
+      fontSize: 11.5,
+      color: COLORS.navy,
+      valign: 'middle',
+      fontFace: FONT,
+    });
+  }
+
+  slide.addText(footer, {
+    x: 0.45,
+    y: 7.05,
+    w: 10.5,
+    h: 0.28,
+    fontSize: 8.5,
+    color: COLORS.slateMuted,
+    fontFace: FONT,
+  });
+
+  slide.addText(String(pageNumber), {
+    x: 11.8,
+    y: 7.05,
+    w: 1.08,
+    h: 0.28,
+    fontSize: 9,
+    bold: true,
+    color: COLORS.slate,
+    align: 'right',
+    fontFace: FONT,
+  });
+}
+
+function addTodoBox(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  slide.addShape(pptx.ShapeType.rect, {
+    x,
+    y,
+    w,
+    h,
+    fill: { color: COLORS.orangeSoft },
+    line: { color: COLORS.orangeBorder, width: 1.2, dashType: 'dash' },
+  });
+  slide.addText(text, {
+    x: x + 0.14,
+    y: y + 0.06,
+    w: w - 0.28,
+    h: h - 0.12,
+    fontSize: 9.5,
+    color: 'B45309',
+    valign: 'middle',
+    fontFace: FONT,
+  });
+}
+
+function buildOnePageToolsSlide(pptx: PptxGenJS, slide: PptxGenJS.Slide, state: Mission1K2025State, pageNumber: number) {
+  const margins = computeMarginMetrics(state.costs);
+  const pareto = computeParetoSeries(state.pareto.rows);
+  const mxTotals = computeDecisionMatrixTotals(state.decider.matrix);
+
+  addSlideChrome(
+    pptx,
+    slide,
+    'SYNTHÈSE 1 PAGE · MISSION 1 K2025 · OUTILS D’ANALYSE (MODIFIABLE)',
+    'K2025 : Pareto, Ishikawa 5M, 8D & Décision pondérée',
+    '',
+    '',
+    pageNumber,
+    state.meta.footer,
+    false
+  );
+
+  // Top KPI strip (4 compact cards)
+  const kpis = [
+    { label: 'Cible prix / point', val: `${state.costs.price2024.toLocaleString('fr-FR')} → < ${state.costs.priceTarget.toLocaleString('fr-FR')} €`, sub: `Idéal ${state.costs.priceIdeal.toLocaleString('fr-FR')} € · 5 mois` },
+    { label: 'Transport (6 pts)', val: `${formatEur(margins.transportTotal)} (${margins.modulflowTransportPct}–${margins.optimaxTransportPct}%)`, sub: `PT ${state.costs.ptSharePct}% / IT ${state.costs.itSharePct}%` },
+    { label: 'Envoi direct PT', val: `−${state.costs.directGainDays}`, sub: 'Même coût · délai critique (13 sem.)' },
+    { label: 'Score matrice pondérée', val: `Hybride ${mxTotals.hybridRetained}/5`, sub: `Yudo ${mxTotals.standardYudo} · Sans pl. ${mxTotals.modulflowNoPlate}` },
+  ];
+
+  kpis.forEach((k, idx) => {
+    const x = 0.45 + idx * 3.16;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x,
+      y: 1.06,
+      w: 2.98,
+      h: 0.72,
+      rectRadius: 0.08,
+      fill: { color: idx === 0 ? COLORS.navy : COLORS.bgSoft },
+      line: { color: idx === 0 ? COLORS.navy : COLORS.line, width: 0.75 },
+    });
+    slide.addText(k.label, {
+      x: x + 0.12,
+      y: 1.11,
+      w: 2.74,
+      h: 0.2,
+      fontSize: 8,
+      bold: true,
+      color: idx === 0 ? '93C5FD' : COLORS.slateMuted,
+      fontFace: FONT,
+    });
+    slide.addText(k.val, {
+      x: x + 0.12,
+      y: 1.29,
+      w: 2.74,
+      h: 0.26,
+      fontSize: 12.5,
+      bold: true,
+      color: idx === 0 ? COLORS.white : COLORS.navy,
+      fontFace: FONT,
+    });
+    slide.addText(k.sub, {
+      x: x + 0.12,
+      y: 1.54,
+      w: 2.74,
+      h: 0.18,
+      fontSize: 7.5,
+      color: idx === 0 ? 'CBD5E1' : COLORS.slateMuted,
+      fontFace: FONT,
+    });
+  });
+
+  // LEFT TOP: Pareto des diamètres
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 0.45,
+    y: 1.92,
+    w: 5.95,
+    h: 2.55,
+    rectRadius: 0.08,
+    fill: { color: COLORS.white },
+    line: { color: COLORS.line, width: 0.75 },
+  });
+  slide.addText(
+    state.pareto.isDemoData
+      ? '1 · PARETO 80/20 (EXEMPLE FICTIF — À REMPLACER)'
+      : '1 · PARETO 80/20 — DIAMÈTRES & COMBINAISONS',
+    {
+      x: 0.58,
+      y: 2.0,
+      w: 5.6,
+      h: 0.24,
+      fontSize: 9.5,
+      bold: true,
+      color: state.pareto.isDemoData ? COLORS.orange : COLORS.teal,
+      fontFace: FONT,
+    }
+  );
+
+  if (pareto.hasData) {
+    const valid = pareto.sorted.filter((r) => typeof r.count === 'number' && r.count > 0).slice(0, 7);
+    slide.addChart(
+      pptx.ChartType.bar,
+      [
+        {
+          name: 'Nb affaires',
+          labels: valid.map((r) => r.label.slice(0, 18)),
+          values: valid.map((r) => r.count ?? 0),
+        },
+      ],
+      {
+        x: 0.55,
+        y: 2.26,
+        w: 5.72,
+        h: 2.08,
+        barDir: 'col',
+        showLegend: false,
+        showValue: true,
+        chartColors: [COLORS.teal],
+        catAxisLabelFontSize: 7,
+        valAxisLabelFontSize: 7,
+        dataLabelFontSize: 7,
+        dataLabelColor: COLORS.navy,
+      }
+    );
+  } else {
+    addTodoBox(
+      pptx,
+      slide,
+      `À COMPLÉTER — Saisir les quantités d’affaires par diamètre (2 à 3 ans) dans l’application ou directement ici.\nCl.1 : Ø12–24 / 12–22 → ${state.analyser.diameterClasses[0]?.target ?? ''}\nCl.2 : Ø6–16 / 6–12 → ${state.analyser.diameterClasses[1]?.target ?? ''}\nCl.3 : ${state.analyser.diameterClasses[2]?.target ?? ''}`,
+      0.62,
+      2.32,
+      5.6,
+      1.98
+    );
+  }
+
+  // RIGHT TOP: Ishikawa 5M (editable boxes along spine)
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 6.58,
+    y: 1.92,
+    w: 6.3,
+    h: 2.55,
+    rectRadius: 0.08,
+    fill: { color: COLORS.white },
+    line: { color: COLORS.line, width: 0.75 },
+  });
+  slide.addText('2 · ISHIKAWA 5M — CAUSES COÛT & DÉLAI', {
+    x: 6.72,
+    y: 2.0,
+    w: 6.0,
+    h: 0.24,
+    fontSize: 9.5,
+    bold: true,
+    color: COLORS.teal,
+    fontFace: FONT,
+  });
+
+  // Main spine
+  slide.addShape(pptx.ShapeType.line, {
+    x: 6.78,
+    y: 3.24,
+    w: 4.55,
+    h: 0,
+    line: { color: COLORS.navy, width: 2 },
+  });
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 11.35,
+    y: 2.9,
+    w: 1.38,
+    h: 0.68,
+    rectRadius: 0.08,
+    fill: { color: COLORS.orange },
+    line: { color: COLORS.orange, width: 0 },
+  });
+  slide.addText(state.ishikawa.effect, {
+    x: 11.38,
+    y: 2.94,
+    w: 1.32,
+    h: 0.6,
+    fontSize: 7.5,
+    bold: true,
+    color: COLORS.white,
+    align: 'center',
+    valign: 'middle',
+    fontFace: FONT,
+  });
+
+  const branches = state.ishikawa.branches;
+  const topBranches = branches.slice(0, 3);
+  const bottomBranches = branches.slice(3, 5);
+
+  topBranches.forEach((br, idx) => {
+    const bx = 6.72 + idx * 1.52;
+    slide.addShape(pptx.ShapeType.rect, {
+      x: bx,
+      y: 2.28,
+      w: 1.44,
+      h: 0.86,
+      fill: { color: br.status === 'confirm' ? COLORS.orangeSoft : COLORS.bgSoft },
+      line: { color: br.status === 'confirm' ? COLORS.orangeBorder : COLORS.teal, width: 0.75 },
+    });
+    slide.addText(`${br.label}\n${br.causes.slice(0, 2).map((c) => `• ${c}`).join('\n')}`, {
+      x: bx + 0.05,
+      y: 2.31,
+      w: 1.34,
+      h: 0.8,
+      fontSize: 6.2,
+      color: COLORS.navy,
+      valign: 'top',
+      fontFace: FONT,
+    });
+  });
+
+  bottomBranches.forEach((br, idx) => {
+    const bx = 7.3 + idx * 2.0;
+    slide.addShape(pptx.ShapeType.rect, {
+      x: bx,
+      y: 3.38,
+      w: 1.86,
+      h: 0.92,
+      fill: { color: br.status === 'confirm' ? COLORS.orangeSoft : COLORS.bgSoft },
+      line: { color: br.status === 'confirm' ? COLORS.orangeBorder : COLORS.teal, width: 0.75 },
+    });
+    slide.addText(`${br.label}\n${br.causes.slice(0, 2).map((c) => `• ${c}`).join('\n')}`, {
+      x: bx + 0.06,
+      y: 3.41,
+      w: 1.74,
+      h: 0.86,
+      fontSize: 6.4,
+      color: COLORS.navy,
+      valign: 'top',
+      fontFace: FONT,
+    });
+  });
+
+  // BOTTOM LEFT: 8D compact grid
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 0.45,
+    y: 4.6,
+    w: 7.35,
+    h: 2.32,
+    rectRadius: 0.08,
+    fill: { color: COLORS.white },
+    line: { color: COLORS.line, width: 0.75 },
+  });
+  slide.addText('3 · DÉMARCHE 8D (D0 → D8) — PILOTAGE K2025', {
+    x: 0.58,
+    y: 4.68,
+    w: 7.0,
+    h: 0.22,
+    fontSize: 9.5,
+    bold: true,
+    color: COLORS.teal,
+    fontFace: FONT,
+  });
+
+  const cols8d = 3;
+  state.eightD.steps.slice(0, 9).forEach((step, idx) => {
+    const col = idx % cols8d;
+    const row = Math.floor(idx / cols8d);
+    const sx = 0.58 + col * 2.38;
+    const sy = 4.94 + row * 0.63;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: sx,
+      y: sy,
+      w: 2.28,
+      h: 0.56,
+      rectRadius: 0.05,
+      fill: { color: step.status === 'À compléter' ? COLORS.orangeSoft : COLORS.bgSoft },
+      line: { color: step.status === 'À compléter' ? COLORS.orangeBorder : COLORS.line, width: 0.6 },
+    });
+    slide.addText(`${step.code} · ${step.title}`, {
+      x: sx + 0.08,
+      y: sy + 0.03,
+      w: 2.12,
+      h: 0.16,
+      fontSize: 7.2,
+      bold: true,
+      color: step.status === 'À compléter' ? 'B45309' : COLORS.navy,
+      fontFace: FONT,
+    });
+    slide.addText(step.content, {
+      x: sx + 0.08,
+      y: sy + 0.19,
+      w: 2.12,
+      h: 0.34,
+      fontSize: 6.3,
+      color: COLORS.slate,
+      valign: 'top',
+      fontFace: FONT,
+    });
+  });
+
+  // BOTTOM RIGHT: Matrice de décision pondérée
+  slide.addShape(pptx.ShapeType.roundRect, {
+    x: 7.98,
+    y: 4.6,
+    w: 4.9,
+    h: 2.32,
+    rectRadius: 0.08,
+    fill: { color: COLORS.white },
+    line: { color: COLORS.line, width: 0.75 },
+  });
+  slide.addText('4 · MATRICE DE DÉCISION PONDÉRÉE (/5)', {
+    x: 8.12,
+    y: 4.68,
+    w: 4.6,
+    h: 0.22,
+    fontSize: 9.5,
+    bold: true,
+    color: COLORS.teal,
+    fontFace: FONT,
+  });
+
+  const mxRows: PptxGenJS.TableRow[] = [
+    [
+      { text: 'Critère', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 7 } },
+      { text: 'Pds', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, align: 'center', fontSize: 7 } },
+      { text: 'Yudo', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, align: 'center', fontSize: 7 } },
+      { text: 'Hybr.', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, align: 'center', fontSize: 7 } },
+      { text: 'S/pl.', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, align: 'center', fontSize: 7 } },
+    ],
+    ...state.decider.matrix.map((row) => [
+      { text: row.criterion, options: { fontSize: 6.8, color: COLORS.navy } },
+      { text: `${row.weight}%`, options: { fontSize: 6.8, align: 'center' as const, color: COLORS.slate } },
+      { text: String(row.standardYudo), options: { fontSize: 7, align: 'center' as const, color: COLORS.slate } },
+      { text: String(row.hybridRetained), options: { fontSize: 7, bold: true, align: 'center' as const, color: COLORS.teal, fill: { color: COLORS.tealLight } } },
+      { text: String(row.modulflowNoPlate), options: { fontSize: 7, align: 'center' as const, color: COLORS.slate } },
+    ]),
+    [
+      { text: 'Score pondéré /5', options: { bold: true, fontSize: 7.2, color: COLORS.navy, fill: { color: COLORS.bgSoft } } },
+      { text: `${mxTotals.totalWeight}%`, options: { bold: true, fontSize: 7, align: 'center', fill: { color: COLORS.bgSoft } } },
+      { text: String(mxTotals.standardYudo), options: { bold: true, fontSize: 7.2, align: 'center', fill: { color: COLORS.bgSoft } } },
+      { text: String(mxTotals.hybridRetained), options: { bold: true, fontSize: 7.5, align: 'center', color: COLORS.white, fill: { color: COLORS.teal } } },
+      { text: String(mxTotals.modulflowNoPlate), options: { bold: true, fontSize: 7.2, align: 'center', fill: { color: COLORS.bgSoft } } },
+    ],
+  ];
+
+  slide.addTable(mxRows, {
+    x: 8.12,
+    y: 4.96,
+    w: 4.62,
+    colW: [2.22, 0.56, 0.6, 0.62, 0.62],
+    border: { pt: 0.5, color: COLORS.line },
+    margin: 0.04,
+  });
+
+  slide.addText('Note : scores modifiables directement dans PowerPoint ou dans l’application. Hybr. = solution retenue pour K2025.', {
+    x: 8.12,
+    y: 6.46,
+    w: 4.6,
+    h: 0.34,
+    fontSize: 6.8,
+    italic: true,
+    color: COLORS.slateMuted,
+    fontFace: FONT,
+  });
+}
+
+export async function exportMission1OnePagePptx(state: Mission1K2025State): Promise<void> {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.author = state.meta.candidate;
+  pptx.title = 'Mission 1 K2025 — Synthèse 1 Page (Pareto, Ishikawa 5M, 8D, Matrice)';
+
+  const slide = pptx.addSlide();
+  buildOnePageToolsSlide(pptx, slide, state, 1);
+
+  await pptx.writeFile({ fileName: 'Mission1_K2025_Synthese_1Page_Outils.pptx' });
+}
+
+export async function exportMission1FullDeckPptx(state: Mission1K2025State): Promise<void> {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.author = state.meta.candidate;
+  pptx.title = 'VAE UTT — Mission 1 K2025 (1 page par étape)';
+  pptx.subject = state.meta.missionTitle;
+
+  const margins = computeMarginMetrics(state.costs);
+  const pareto = computeParetoSeries(state.pareto.rows);
+
+  // SLIDE 1: Couverture
+  {
+    const slide = pptx.addSlide();
+    slide.background = { color: COLORS.navy };
+    slide.addText(state.meta.coverEyebrow, {
+      x: 0.65,
+      y: 0.65,
+      w: 11.8,
+      h: 0.32,
+      fontSize: 11,
+      bold: true,
+      color: 'F59E0B',
+      fontFace: FONT,
+    });
+    slide.addText(state.meta.coverTitle, {
+      x: 0.65,
+      y: 1.5,
+      w: 11.6,
+      h: 1.7,
+      fontSize: 36,
+      bold: true,
+      color: COLORS.white,
+      fontFace: FONT_TITLE,
+    });
+    slide.addText(state.meta.coverSubtitle, {
+      x: 0.65,
+      y: 3.35,
+      w: 10.6,
+      h: 0.85,
+      fontSize: 16,
+      italic: true,
+      color: 'CBD5E1',
+      fontFace: FONT,
+    });
+    slide.addText(state.meta.candidate, {
+      x: 0.65,
+      y: 5.05,
+      w: 8,
+      h: 0.45,
+      fontSize: 22,
+      bold: true,
+      color: COLORS.white,
+      fontFace: FONT_TITLE,
+    });
+    slide.addText(state.meta.candidateRole, {
+      x: 0.65,
+      y: 5.52,
+      w: 11,
+      h: 0.3,
+      fontSize: 10.5,
+      color: 'CBD5E1',
+      fontFace: FONT,
+    });
+    slide.addText(state.meta.mentor, {
+      x: 0.65,
+      y: 6.18,
+      w: 11,
+      h: 0.32,
+      fontSize: 12,
+      color: '94A3B8',
+      fontFace: FONT,
+    });
+  }
+
+  // SLIDE 2: Modèle 7 étapes
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      'MISSION n° · Intitulé · Période',
+      'Trame de présentation : 1 page par étape',
+      '',
+      '',
+      2,
+      state.meta.footer,
+      false
+    );
+    const steps = [
+      ['MISSION', 'Contexte, demande, objectif chiffré, délai, contraintes, mon rôle'],
+      ['ANALYSER', 'Existant, données de référence, causes, risques'],
+      ['DÉCIDER', 'Solutions envisagées, critères de choix, comparaison, solution retenue, justification'],
+      ['MISE EN ŒUVRE', 'Plan d’actions, acteurs, jalons, essais, aléas, actions correctives'],
+      ['RÉSULTATS', 'Avant / après, objectif atteint ou écart, gains, indicateurs, preuves'],
+      ['RECUL', 'Réussites, limites, enseignements, améliorations'],
+      ['COMPÉTENCES', 'Lien avec les blocs du référentiel RNCP37743'],
+    ];
+    steps.forEach(([label, desc], i) => {
+      const y = 1.2 + i * 0.8;
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 0.45,
+        y,
+        w: 12.43,
+        h: 0.66,
+        rectRadius: 0.08,
+        fill: { color: COLORS.bgSoft },
+        line: { color: COLORS.line, width: 0.6 },
+      });
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: 0.65,
+        y: y + 0.13,
+        w: 2.1,
+        h: 0.4,
+        rectRadius: 0.14,
+        fill: { color: COLORS.teal },
+      });
+      slide.addText(label, {
+        x: 0.65,
+        y: y + 0.13,
+        w: 2.1,
+        h: 0.4,
+        fontSize: 9.5,
+        bold: true,
+        color: COLORS.white,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT,
+      });
+      slide.addText(desc, {
+        x: 2.95,
+        y: y + 0.13,
+        w: 9.6,
+        h: 0.4,
+        fontSize: 12,
+        color: COLORS.navy,
+        valign: 'middle',
+        fontFace: FONT,
+      });
+    });
+  }
+
+  // SLIDE 3: MISSION
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'MISSION',
+      'Contexte, demande, objectif chiffré, délai, contraintes, mon rôle',
+      3,
+      state.meta.footer
+    );
+
+    const tableRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Rubrique', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 10 } },
+        { text: 'Contenu', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 10 } },
+      ],
+      ...state.mission.rows.map((r) => [
+        { text: r.label, options: { bold: true, fontSize: 9.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.value, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(tableRows, {
+      x: 0.68,
+      y: 1.85,
+      w: 7.1,
+      colW: [1.55, 5.55],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+
+    // Org chart
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 8.65,
+      y: 1.88,
+      w: 3.15,
+      h: 0.66,
+      rectRadius: 0.08,
+      fill: { color: COLORS.navy },
+    });
+    slide.addText(`${state.mission.org.boss}\n${state.mission.org.bossSub}`, {
+      x: 8.7,
+      y: 1.9,
+      w: 3.05,
+      h: 0.62,
+      fontSize: 9.5,
+      bold: true,
+      color: COLORS.white,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT,
+    });
+    slide.addText('▲ présentation des choix    ▼ coordination', {
+      x: 8.1,
+      y: 2.58,
+      w: 4.3,
+      h: 0.25,
+      fontSize: 8.2,
+      color: COLORS.slate,
+      align: 'center',
+      fontFace: FONT,
+    });
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 8.65,
+      y: 2.86,
+      w: 3.15,
+      h: 0.72,
+      rectRadius: 0.08,
+      fill: { color: COLORS.orange },
+    });
+    slide.addText(`${state.mission.org.lead}\n${state.mission.org.leadSub}`, {
+      x: 8.7,
+      y: 2.89,
+      w: 3.05,
+      h: 0.66,
+      fontSize: 9.5,
+      bold: true,
+      color: COLORS.white,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT,
+    });
+
+    const orgCards = [
+      { text: state.mission.org.china, x: 8.1, y: 3.85 },
+      { text: state.mission.org.france, x: 10.45, y: 3.85 },
+      { text: state.mission.org.factory, x: 8.1, y: 4.88 },
+      { text: state.mission.org.korea, x: 10.45, y: 4.88 },
+    ];
+    orgCards.forEach((c) => {
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: c.x,
+        y: c.y,
+        w: 2.2,
+        h: 0.86,
+        rectRadius: 0.06,
+        fill: { color: COLORS.white },
+        line: { color: COLORS.line, width: 0.6 },
+      });
+      slide.addText(c.text, {
+        x: c.x + 0.08,
+        y: c.y + 0.06,
+        w: 2.04,
+        h: 0.74,
+        fontSize: 8.2,
+        color: COLORS.navy,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT,
+      });
+    });
+
+    addTodoBox(
+      pptx,
+      slide,
+      `${state.mission.todoBudgetVolume}${state.mission.budgetEur || state.mission.annualSystems ? ` | Budget : ${state.mission.budgetEur || '...'} · Systèmes/an : ${state.mission.annualSystems || '...'} · Points/an : ${state.mission.annualPoints || '...'}` : ''}`,
+      0.68,
+      6.05,
+      11.95,
+      0.6
+    );
+  }
+
+  // SLIDE 4: ANALYSER
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'ANALYSER',
+      'Existant, données de référence, causes, risques',
+      4,
+      state.meta.footer
+    );
+
+    const diaRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Classe', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Buses (avant)', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Distributeurs (avant)', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Cible', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      ...state.analyser.diameterClasses.map((d) => [
+        { text: d.classe, options: { bold: true, fontSize: 9.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: d.busesBefore, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: d.manifoldsBefore, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: d.target, options: { fontSize: 9.5, color: d.isPending ? COLORS.orange : COLORS.navy, bold: !!d.isPending, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(diaRows, {
+      x: 0.68,
+      y: 1.9,
+      w: 7.4,
+      colW: [1.3, 1.8, 2.0, 2.3],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+
+    const thickRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Distributeur', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Épaisseur', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      [
+        { text: 'Runipsys', options: { bold: true, fontSize: 9.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: state.analyser.runipsysThickness, options: { fontSize: 9.5, bold: true, color: COLORS.teal, fill: { color: COLORS.white } } },
+      ],
+      [
+        { text: 'Concurrents / groupe', options: { bold: true, fontSize: 9.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: state.analyser.competitorsThickness, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+      ],
+    ];
+    slide.addTable(thickRows, {
+      x: 8.45,
+      y: 1.9,
+      w: 4.18,
+      colW: [2.28, 1.9],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+
+    slide.addText(state.analyser.thicknessConsequence, {
+      x: 8.45,
+      y: 3.12,
+      w: 4.18,
+      h: 0.85,
+      fontSize: 9.5,
+      color: COLORS.slate,
+      fontFace: FONT,
+    });
+
+    const pillars = [
+      { t: state.analyser.pillarCostTitle, d: state.analyser.pillarCostText },
+      { t: state.analyser.pillarDelayTitle, d: state.analyser.pillarDelayText },
+      { t: state.analyser.pillarDiversityTitle, d: state.analyser.pillarDiversityText },
+    ];
+    pillars.forEach((p, idx) => {
+      const px = 0.68 + idx * 4.06;
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: px,
+        y: 4.25,
+        w: 3.82,
+        h: 1.38,
+        rectRadius: 0.08,
+        fill: { color: COLORS.white },
+        line: { color: COLORS.line, width: 0.6 },
+      });
+      slide.addText(p.t, {
+        x: px + 0.16,
+        y: 4.38,
+        w: 3.5,
+        h: 0.28,
+        fontSize: 10.5,
+        bold: true,
+        color: COLORS.teal,
+        align: 'center',
+        fontFace: FONT,
+      });
+      slide.addText(p.d, {
+        x: px + 0.16,
+        y: 4.68,
+        w: 3.5,
+        h: 0.84,
+        fontSize: 9.2,
+        color: COLORS.slate,
+        align: 'center',
+        valign: 'top',
+        fontFace: FONT,
+      });
+    });
+
+    addTodoBox(pptx, slide, state.analyser.todoNote, 0.68, 5.95, 11.95, 0.65);
+  }
+
+  // SLIDE 5: DÉCIDER
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'DÉCIDER',
+      'Solutions envisagées, critères de choix, comparaison, solution retenue, justification',
+      5,
+      state.meta.footer
+    );
+
+    const decRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Élément', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Décision', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Raison', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      ...state.decider.rows.map((r) => [
+        { text: r.element, options: { bold: true, fontSize: 8.8, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.decision, options: { fontSize: 8.8, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: r.reason, options: { fontSize: 8.8, color: COLORS.slate, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(decRows, {
+      x: 0.68,
+      y: 1.85,
+      w: 11.95,
+      colW: [3.95, 3.65, 4.35],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.06,
+    });
+
+    addTodoBox(pptx, slide, state.decider.todoNote, 0.68, 5.95, 11.95, 0.65);
+  }
+
+  // SLIDE 6: MISE EN OEUVRE
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'MISE EN ŒUVRE',
+      'Plan d’actions, acteurs, jalons, essais, aléas, actions correctives',
+      6,
+      state.meta.footer
+    );
+    const actRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Action', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Acteurs', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Jalon', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Résultat / aléa', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      ...state.miseEnOeuvre.actions.map((a) => [
+        { text: a.action, options: { fontSize: 8.8, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: a.actors, options: { fontSize: 8.8, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: a.milestone, options: { fontSize: 8.8, color: a.isPending ? COLORS.orange : COLORS.slate, fill: { color: COLORS.white } } },
+        { text: a.resultOrIssue, options: { fontSize: 8.8, color: a.isPending ? COLORS.orange : COLORS.slate, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(actRows, {
+      x: 0.68,
+      y: 1.85,
+      w: 11.95,
+      colW: [4.3, 3.0, 1.9, 2.75],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.06,
+    });
+    addTodoBox(pptx, slide, state.miseEnOeuvre.todoNote, 0.68, 5.95, 11.95, 0.65);
+  }
+
+  // SLIDE 7: RÉSULTATS
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'RÉSULTATS',
+      'Avant / après, objectif atteint ou écart, gains, indicateurs, preuves',
+      7,
+      state.meta.footer
+    );
+    const resRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Indicateur', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Avant', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Résultat', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Preuve à joindre', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      ...state.resultats.rows.map((r) => [
+        { text: r.indicator, options: { bold: true, fontSize: 9, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.before, options: { fontSize: 9, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: r.result, options: { fontSize: 9, color: r.isPending ? COLORS.orange : COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.proof, options: { fontSize: 9, color: COLORS.slate, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(resRows, {
+      x: 0.68,
+      y: 1.85,
+      w: 11.95,
+      colW: [3.1, 2.35, 3.85, 2.65],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+    slide.addText(state.resultats.standFeedback, {
+      x: 0.68,
+      y: 5.5,
+      w: 11.95,
+      h: 0.55,
+      fontSize: 10.5,
+      color: COLORS.navy,
+      fontFace: FONT,
+    });
+    addTodoBox(pptx, slide, state.resultats.todoNote, 0.68, 6.1, 11.95, 0.52);
+  }
+
+  // SLIDE 8: RECUL
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'RECUL',
+      'Réussites, limites, enseignements, améliorations',
+      8,
+      state.meta.footer
+    );
+    const recRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Réussites', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 10.5 } },
+        { text: 'Limites', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 10.5 } },
+        { text: 'Ce que je ferais aujourd’hui', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 10.5 } },
+      ],
+      [
+        { text: state.recul.successes, options: { fontSize: 10.5, color: COLORS.navy, fill: { color: COLORS.white }, valign: 'top' } },
+        { text: state.recul.limits, options: { fontSize: 10.5, color: COLORS.navy, fill: { color: COLORS.white }, valign: 'top' } },
+        { text: state.recul.todayUpgrade, options: { fontSize: 10.5, color: COLORS.navy, fill: { color: COLORS.white }, valign: 'top' } },
+      ],
+    ];
+    slide.addTable(recRows, {
+      x: 0.68,
+      y: 1.9,
+      w: 11.95,
+      h: 2.35,
+      colW: [3.98, 3.98, 3.99],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.14,
+    });
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.68,
+      y: 4.75,
+      w: 11.95,
+      h: 0.95,
+      rectRadius: 0.08,
+      fill: { color: COLORS.white },
+      line: { color: COLORS.teal, width: 1 },
+    });
+    slide.addText(`« ${state.recul.keyQuote} »`, {
+      x: 0.95,
+      y: 4.88,
+      w: 11.4,
+      h: 0.7,
+      fontSize: 13,
+      italic: true,
+      bold: true,
+      color: COLORS.navy,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT_TITLE,
+    });
+  }
+
+  // SLIDE 9: COMPÉTENCES
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      state.meta.missionEyebrow,
+      state.meta.missionTitle,
+      'COMPÉTENCES',
+      'Lien avec les blocs du référentiel RNCP37743',
+      9,
+      state.meta.footer
+    );
+    const compRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Bloc RNCP37743', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Ce que j’ai fait', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+        { text: 'Preuve', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9.5 } },
+      ],
+      ...state.competences.rows.map((r) => [
+        { text: r.block, options: { bold: true, fontSize: 9.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.action, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: r.proof, options: { fontSize: 9.5, color: COLORS.slate, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(compRows, {
+      x: 0.68,
+      y: 1.9,
+      w: 11.95,
+      colW: [3.2, 6.2, 2.55],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.1,
+    });
+  }
+
+  // SLIDE 10: ANNEXE 1 · Coûts et marge (Native Editable PPTX Charts!)
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      'ANNEXE 1 · Mission 1 · Coûts et marge',
+      state.meta.missionTitle,
+      'ANALYSER',
+      'Coûts achat Yudo, transport, prix du point & marges (graphiques modifiables)',
+      10,
+      state.meta.footer
+    );
+
+    slide.addText(`Coût par système ${state.costs.pointsPerSystem} points (€)`, {
+      x: 0.68,
+      y: 1.78,
+      w: 5.5,
+      h: 0.28,
+      fontSize: 12,
+      bold: true,
+      color: COLORS.navy,
+      align: 'center',
+      fontFace: FONT,
+    });
+
+    slide.addChart(
+      pptx.ChartType.bar,
+      [
+        { name: 'Achat Yudo', labels: ['Modulflow', 'Optimax'], values: [state.costs.modulflowPurchase, state.costs.optimaxPurchase] },
+        { name: 'Chine → Méry', labels: ['Modulflow', 'Optimax'], values: [state.costs.cnToMery, state.costs.cnToMery] },
+        { name: 'Méry → client (PT/IT)', labels: ['Modulflow', 'Optimax'], values: [state.costs.meryToClient, state.costs.meryToClient] },
+      ],
+      {
+        x: 0.72,
+        y: 2.08,
+        w: 5.55,
+        h: 2.38,
+        barDir: 'col',
+        barGrouping: 'stacked',
+        showLegend: true,
+        legendPos: 'b',
+        showValue: true,
+        chartColors: [COLORS.blue, COLORS.orange, '94A3B8'],
+        catAxisLabelFontSize: 9,
+        valAxisLabelFontSize: 8,
+        dataLabelFontSize: 8,
+        dataLabelColor: COLORS.white,
+      }
+    );
+
+    slide.addText('Prix du point d’injection (€)', {
+      x: 6.75,
+      y: 1.78,
+      w: 5.6,
+      h: 0.28,
+      fontSize: 12,
+      bold: true,
+      color: COLORS.navy,
+      align: 'center',
+      fontFace: FONT,
+    });
+
+    slide.addChart(
+      pptx.ChartType.bar,
+      [
+        {
+          name: 'Prix du point (€)',
+          labels: ['2012', '2024', 'Cible', 'Idéal'],
+          values: [state.costs.price2012, state.costs.price2024, state.costs.priceTarget, state.costs.priceIdeal],
+        },
+      ],
+      {
+        x: 6.75,
+        y: 2.08,
+        w: 5.65,
+        h: 2.38,
+        barDir: 'col',
+        showLegend: false,
+        showValue: true,
+        chartColors: [COLORS.blue],
+        catAxisLabelFontSize: 9,
+        valAxisLabelFontSize: 8,
+        dataLabelFontSize: 9,
+        dataLabelColor: COLORS.navy,
+      }
+    );
+
+    const mRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Marge sur achat + transport', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9 } },
+        ...margins.columns.map((c) => ({
+          text: `${c.pricePerPt.toLocaleString('fr-FR')} €/pt`,
+          options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9, align: 'center' as const },
+        })),
+      ],
+      [
+        { text: `Vente ${state.costs.pointsPerSystem} points`, options: { bold: true, fontSize: 9, color: COLORS.navy, fill: { color: COLORS.white } } },
+        ...margins.columns.map((c) => ({ text: formatEur(c.sale6Pts), options: { fontSize: 9, align: 'center' as const, fill: { color: COLORS.white } } })),
+      ],
+      [
+        { text: `Modulflow (coût ${formatEur(margins.modulflowTotal)})`, options: { bold: true, fontSize: 9, color: COLORS.navy, fill: { color: COLORS.white } } },
+        ...margins.columns.map((c) => ({ text: `${formatEur(c.modulflowMargin)} (${c.modulflowMarginPct}%)`, options: { fontSize: 9, align: 'center' as const, fill: { color: COLORS.white } } })),
+      ],
+      [
+        { text: `Optimax (coût ${formatEur(margins.optimaxTotal)})`, options: { bold: true, fontSize: 9, color: COLORS.navy, fill: { color: COLORS.white } } },
+        ...margins.columns.map((c) => ({ text: `${formatEur(c.optimaxMargin)} (${c.optimaxMarginPct}%)`, options: { fontSize: 9, align: 'center' as const, fill: { color: COLORS.white } } })),
+      ],
+    ];
+    slide.addTable(mRows, {
+      x: 0.68,
+      y: 4.65,
+      w: 7.4,
+      colW: [2.8, 1.53, 1.53, 1.54],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 8.3,
+      y: 4.65,
+      w: 4.33,
+      h: 1.98,
+      rectRadius: 0.08,
+      fill: { color: COLORS.white },
+      line: { color: COLORS.line, width: 0.7 },
+    });
+    slide.addText(
+      `Flux : PT ${state.costs.ptSharePct}% · IT ${state.costs.itSharePct}% · Autres ${state.costs.otherSharePct}%\nEnvoi direct Chine → PT : même coût, −${state.costs.directGainDays}.\n\n${state.costs.analysisNote}`,
+      {
+        x: 8.46,
+        y: 4.78,
+        w: 4.02,
+        h: 1.72,
+        fontSize: 8.5,
+        color: COLORS.slate,
+        valign: 'top',
+        fontFace: FONT,
+      }
+    );
+  }
+
+  // SLIDE 11: ANNEXE 2 · Planning type (Gantt vectoriel modifiable)
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      'ANNEXE 2 · Mission 1 · Planning type',
+      state.meta.missionTitle,
+      'ANALYSER',
+      'Planning type R-Project (13 semaines, modifiable)',
+      11,
+      state.meta.footer
+    );
+
+    const gx = 0.68;
+    const gy = 1.9;
+    const labelW = 3.55;
+    const weekW = 0.6;
+    const totalWeeks = 14;
+    const rowH = 0.36;
+
+    slide.addShape(pptx.ShapeType.rect, {
+      x: gx,
+      y: gy,
+      w: labelW,
+      h: 0.52,
+      fill: { color: COLORS.teal },
+    });
+    slide.addText('Étape · dates · durée', {
+      x: gx + 0.1,
+      y: gy,
+      w: labelW - 0.15,
+      h: 0.52,
+      fontSize: 9,
+      bold: true,
+      color: COLORS.white,
+      valign: 'middle',
+      fontFace: FONT,
+    });
+
+    for (let w = 0; w < totalWeeks; w++) {
+      slide.addShape(pptx.ShapeType.rect, {
+        x: gx + labelW + w * weekW,
+        y: gy,
+        w: weekW,
+        h: 0.52,
+        fill: { color: COLORS.navy },
+        line: { color: '1E3A5F', width: 0.4 },
+      });
+      slide.addText(`S${38 + w}`, {
+        x: gx + labelW + w * weekW,
+        y: gy + 0.12,
+        w: weekW,
+        h: 0.3,
+        fontSize: 7.5,
+        bold: true,
+        color: COLORS.white,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT,
+      });
+    }
+
+    const barColor = (c: 'navy' | 'teal' | 'slate' | 'orange') => {
+      if (c === 'navy') return COLORS.navy;
+      if (c === 'orange') return COLORS.orange;
+      if (c === 'slate') return '64748B';
+      return COLORS.teal;
+    };
+
+    state.planning.tasks.forEach((task, idx) => {
+      const y = gy + 0.52 + idx * rowH;
+      slide.addShape(pptx.ShapeType.rect, {
+        x: gx,
+        y,
+        w: labelW + totalWeeks * weekW,
+        h: rowH,
+        fill: { color: idx % 2 === 0 ? COLORS.white : 'F1F5F9' },
+        line: { color: 'E2E8F0', width: 0.4 },
+      });
+      slide.addText(task.step, {
+        x: gx + 0.08,
+        y,
+        w: 1.9,
+        h: rowH,
+        fontSize: 8.5,
+        bold: true,
+        color: COLORS.navy,
+        valign: 'middle',
+        fontFace: FONT,
+      });
+      slide.addText(`${task.dates} · ${task.durationLabel}`, {
+        x: gx + 1.92,
+        y,
+        w: 1.55,
+        h: rowH,
+        fontSize: 7.5,
+        color: COLORS.slateMuted,
+        align: 'right',
+        valign: 'middle',
+        fontFace: FONT,
+      });
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: gx + labelW + task.startWeek * weekW + 0.02,
+        y: y + 0.06,
+        w: Math.max(0.28, task.durationWeeks * weekW - 0.04),
+        h: rowH - 0.12,
+        rectRadius: 0.04,
+        fill: { color: barColor(task.color) },
+      });
+    });
+
+    slide.addText(
+      `${state.planning.refLabel}\n${state.planning.totalSummary}\n${state.planning.currentBenchmark}\n${state.planning.keyStatement}`,
+      {
+        x: 0.68,
+        y: 5.45,
+        w: 6.8,
+        h: 1.15,
+        fontSize: 9.2,
+        color: COLORS.navy,
+        valign: 'top',
+        fontFace: FONT,
+      }
+    );
+    addTodoBox(pptx, slide, state.planning.todoNote, 7.65, 5.55, 4.98, 0.92);
+  }
+
+  // SLIDE 12: ANNEXE 3 · Pareto des diamètres
+  {
+    const slide = pptx.addSlide();
+    addSlideChrome(
+      pptx,
+      slide,
+      'ANNEXE 3 · Mission 1 · Pareto des diamètres',
+      state.meta.missionTitle,
+      'ANALYSER',
+      state.pareto.isDemoData ? 'Donnée d’exemple fictive — à remplacer par extraction réelle' : 'Extraction 2 à 3 ans — règle 80/20',
+      12,
+      state.meta.footer
+    );
+
+    const pRows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Diamètre / combinaison', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9 } },
+        { text: 'Nb affaires', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9, align: 'center' } },
+        { text: '%', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9, align: 'center' } },
+        { text: '% cumulé', options: { bold: true, color: COLORS.white, fill: { color: COLORS.teal }, fontSize: 9, align: 'center' } },
+      ],
+      ...pareto.sorted.slice(0, 9).map((r) => [
+        { text: r.label, options: { fontSize: 8.5, color: COLORS.navy, fill: { color: COLORS.white } } },
+        { text: r.count !== null ? String(r.count) : '...', options: { fontSize: 8.5, align: 'center' as const, color: r.count !== null ? COLORS.navy : COLORS.orange, fill: { color: COLORS.white } } },
+        { text: r.pct !== null ? `${Math.round(r.pct)}%` : '...', options: { fontSize: 8.5, align: 'center' as const, color: COLORS.slate, fill: { color: COLORS.white } } },
+        { text: r.cumPct !== null ? `${Math.round(r.cumPct)}%` : '...', options: { fontSize: 8.5, align: 'center' as const, color: COLORS.teal, fill: { color: COLORS.white } } },
+      ]),
+    ];
+    slide.addTable(pRows, {
+      x: 0.68,
+      y: 1.9,
+      w: 6.1,
+      colW: [3.1, 1.0, 0.9, 1.1],
+      border: { pt: 0.5, color: COLORS.line },
+      margin: 0.08,
+    });
+
+    if (pareto.hasData) {
+      const valid = pareto.sorted.filter((r) => typeof r.count === 'number' && r.count > 0).slice(0, 8);
+      slide.addChart(
+        pptx.ChartType.bar,
+        [{ name: 'Nb affaires', labels: valid.map((r) => r.label.slice(0, 14)), values: valid.map((r) => r.count ?? 0) }],
+        {
+          x: 7.05,
+          y: 1.9,
+          w: 5.58,
+          h: 3.55,
+          barDir: 'col',
+          showLegend: false,
+          showValue: true,
+          chartColors: [COLORS.teal],
+          catAxisLabelFontSize: 7.5,
+          valAxisLabelFontSize: 8,
+        }
+      );
+    } else {
+      addTodoBox(
+        pptx,
+        slide,
+        `À COMPLÉTER — graphe de Pareto (barres = nb d’affaires, courbe = % cumulé).\n\n${state.pareto.horizonNote}`,
+        7.05,
+        1.9,
+        5.58,
+        3.55
+      );
+    }
+
+    slide.addText(state.pareto.todoNote, {
+      x: 0.68,
+      y: 5.75,
+      w: 11.95,
+      h: 0.45,
+      fontSize: 10,
+      color: COLORS.navy,
+      fontFace: FONT,
+    });
+  }
+
+  // SLIDE 13: SYNTHÈSE 1 PAGE PPT (Pareto + 5M + 8D + Matrice pondérée)
+  {
+    const slide = pptx.addSlide();
+    buildOnePageToolsSlide(pptx, slide, state, 13);
+  }
+
+  await pptx.writeFile({ fileName: 'Mission1_K2025_Presentation_Complete.pptx' });
+}

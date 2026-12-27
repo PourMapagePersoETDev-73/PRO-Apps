@@ -493,42 +493,42 @@ export const ENGINEERING_SITUATIONS: EngineeringSituation[] = [
       { value: '+40 °C', label: 'Tenue joints vérin (200 → 240 °C pour +2 € sur 56 €)' },
     ],
     problemAndApproach: [
-      'En mai 2025, la maison-mère veut fusionner notre offre avec ses composants standards pour casser les coûts et exposer au salon K de Düsseldorf en octobre.',
-      'Point d’entrée technique unique en France : BE et usine en Chine, marketing en Corée, équipe interne temporaire sans service marketing dédié.',
-      'Découpage WBS en deux lots (ingénierie Chine–France, marketing technique & logistique salon) et rétroplanning à rebours depuis l’ouverture du salon.',
+      'En mai 2025, la maison-mère Yudo veut fusionner notre offre avec ses composants standards pour passer sous 1 800 €/pt (vs 2 200 € en 2024 ; idéal 1 500 €) et exposer au salon K de Düsseldorf en octobre.',
+      'Diagnostic coûts & flux : achat Yudo 6 000 € (Modulflow 6 pts) / 5 000 € (Optimax 6 pts) + 1 500 € CN→Méry + 500 € Méry→PT (80 %) / IT (10 %), soit 25–29 % de transport sur un délai type ≈ 13 sem. (étude 2 sem., lancement/appro 1,5 sem.).',
+      'Point d’entrée technique unique en France : compilation et arbitrage avec Wenqing (chef Chine), ZhaoZhao (chef études), usine Yudo Suzhou, marketing Corée, appui France (rhéologue, 1 pers. BE, référent monteur) et validation patron (Jin).',
     ],
     decisionsAndResults: [
-      'Arbitrage composant par composant entre nos standards, l’offre groupe et les diamètres d’écoulement.',
-      'Pièces de démonstration reçues de Chine 100 % conformes et à l’heure ; finition maquettes en France, tenue du stand (semaine 1) et formation des commerciaux (semaine 2).',
-      'Retours du stand exploitables immédiatement : je lance Modulflow sans plaque (réutilisation d’un système existant en Italie au lieu de prototypes coûteux), validé par simulation thermique avant essais.',
+      'Restriction des Ø d’écoulement (cl.1 : buses 12–24 / dist. 12–22 → ~12 poss. ; cl.2 : 6–16 / 6–12 → 1 ou 2 poss. à confirmer) et finalisation classe 3, tout en gardant nos distributeurs 34–52 mm (vs 55–65 mm concurrents), EGS français (leakproof), coupleurs et vérins.',
+      'Envoi direct Chine → Portugal mis en place au même coût (−2 à 3 jours gagnés sur délai critique) ; pièces démo Suzhou 100 % conformes et à l’heure ; 3 gammes K2025 exposées et formation commerciaux semaine 2.',
+      'Développement parallèle de Modulflow sans plaque (essais concordants avec simulation thermique SolidWorks) ; joints de vérin portés de 200 à 240 °C (+2 € sur 56 €).',
     ],
     methodsAndSkills: [
-      'WBS (décomposition hiérarchique) et rétroplanning à rebours',
-      'Analyse de la valeur, Design For Manufacturing, coût cible par sous-ensemble',
-      'Voix du client sur stand, support Italie, benchmark concurrentiel',
+      'WBS, rétroplanning 5 mois & planning type R-Project (13 sem., affaire 310730)',
+      'Analyse de la valeur, DFM, coût cible & Pareto des diamètres (à consolider sur 2–3 ans)',
+      'Voix du client sur stand, Ishikawa 5M / 8D & matrice de décision pondérée',
       'SolidWorks Simulation thermique avant prototypes & management transversal 4 cultures',
     ],
     detail6Steps: {
       contexte:
-        'Le point d’injection est passé de 4 000 € (2012) à 2 200 € (2024) alors que le marché attend < 1 800 €, idéalement ~1 500 €. L’usine de Méry ferme fin 2024, la fabrication part à Suzhou, l’expertise reste en France.',
+        'Le point d’injection est passé de 4 000 € (2012) à 2 200 € (2024) alors que le marché attend < 1 800 €, idéalement ~1 500 €. Production basculée à Yudo Suzhou : système 6 pts acheté 6 000 € (Modulflow) ou 5 000 € (Optimax) + 2 000 € de port (1 500 € CN→Méry + 500 € PT 80 % / IT 10 %).',
       probleme:
-        'Réduire le coût de 20 à 30 % en 5 mois sans sacrifier la réputation d’étanchéité, tenue thermique et fiabilité, entre 4 pays et sans service marketing.',
+        'Réduire le coût de 20 à 30 % en 5 mois et tenir le délai critique (≈ 13 sem.) sans perdre notre identité (distributeurs 34–52 mm vs 55–65 mm concurrents, incompatibilité composants groupe) ni la fiabilité leakproof (EGS).',
       methode:
-        'WBS en 2 lots, rétroplanning, analyse de la valeur composant par composant, collecte Voix du Client sur stand et simulation numérique avant prototype pour Modulflow sans plaque.',
+        'Compilation technique/coûts multi-sites (Wenqing, ZhaoZhao, Suzhou, Corée, France, Jin), restriction des Ø (cl.1/cl.2, finalisation cl.3), analyse de la valeur composant par composant, flux direct PT, Pareto/5M/8D et simulation SolidWorks avant prototype.',
       decision:
-        'Exécuter loyalement la gamme hybride demandée tout en préparant la réponse attendue par le marché (Modulflow sans plaque) en réutilisant un système disponible en Italie.',
+        'Conserver les composants stratégiques (architecture 34–52 mm, EGS français, coupleurs, vérins), basculer les standards non critiques (embouts, rampes, goulottes, colliers, résistances, boîtiers) vers Yudo, et lancer Modulflow sans plaque en parallèle.',
       resultats:
-        '3 gammes présentées à l’heure, 100 % pièces Chine conformes ; simulation et essais concordants dès les 1res itérations ; tenue joints portée de 200 à 240 °C (+2 € sur 56 €).',
+        '3 gammes présentées à l’heure (EasyOflow, EasyMflow, EasyCflow) ; pièces Chine 100 % conformes ; −2 à 3 j gagnés en envoi direct PT à coût constant ; joints 200 → 240 °C (+2 €/56 €) ; essais Modulflow sans plaque concordants avec la simulation.',
       recul:
-        'L’innovation industrielle est d’abord un flux d’information : imposer un CDC marketing/technique partagé dès T0 entre BE Chine, marketing Corée et SAV terrain.',
+        'L’innovation industrielle est d’abord un flux d’information : imposer un CDC marketing/technique partagé dès T0 entre Chine, Corée, France et SAV. Série Modulflow sans plaque arrêtée par le redressement judiciaire fin 2025.',
     },
     academicReview: {
       notions: 'Ordonnancement et makespan · Ingénierie de la valeur · Management de projet international',
       terrainAction:
-        'Rétroplanning depuis l’ouverture du salon, jalons de livraison Chine, tableur de suivi manuel adapté à une échéance fixe ; simulation thermique préalable sur Modulflow.',
+        'Rétroplanning depuis l’ouverture du salon, jalons de livraison Suzhou, envoi direct PT, analyse de coût achat+transport (hors douane/montage/SAV/structure) et simulation thermique préalable.',
       todayUpgrade:
-        'Formaliser le chemin critique (PERT/Gantt), présenter la solution plus tôt aux clients pilotes et obtenir davantage de marge temporelle pour impliquer les équipes.',
-      proofs: 'Brochures, films, planning projet, plans validés, capture simulation SolidWorks comparée à l’essai réel Modulflow.',
+        'Consolider le Pareto réel des diamètres sur 2–3 ans, formaliser la matrice pondérée coût/délai/qualité/différenciation et la revue SAV dès T0.',
+      proofs: 'Brochures, films, planning 310730, deck Mission 1 modifiable (.pptx), synthèse 1 page Pareto/5M/8D, simulation SolidWorks comparée à l’essai réel Modulflow.',
     },
     comparisonChart: {
       title: 'Évolution du prix cible du point d’injection (€)',

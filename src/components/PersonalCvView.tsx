@@ -48,6 +48,7 @@ import {
 } from '../data/cvProfileData';
 import type { BuiltinRouteId } from '../types/app';
 import { assetUrl } from '../utils/assetUrl';
+import { Mission1K2025Panel } from './Mission1K2025Panel';
 
 export type PersonalCvTabId = 'cv' | 'situations' | 'enterprise';
 
@@ -979,14 +980,29 @@ export function PersonalCvView({
                     })}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(selectedSituation.linkedRoute)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <span>{selectedSituation.linkedLabel}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedSituation.id === 'sit-1' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          document
+                            .getElementById('mission1-k2025-workspace')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-[#0F766E] hover:bg-teal-600 text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <span>Présentation Mission 1 &amp; PPT</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(selectedSituation.linkedRoute)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>{selectedSituation.linkedLabel}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1176,6 +1192,8 @@ export function PersonalCvView({
               </div>
             </div>
           </div>
+
+          {selectedSituation.id === 'sit-1' && <Mission1K2025Panel />}
 
           {/* Jury Proofs & Academic Notions Comparison Table */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
