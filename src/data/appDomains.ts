@@ -35,6 +35,11 @@ export const APP_POLE_GROUPS: AppPoleGroup[] = [
         subtitle: 'Plaques, épaisseurs, buses & options',
       },
       {
+        route: 'hotrunner-glossary',
+        navLabel: 'Lexique Bloc Chaud',
+        subtitle: 'Codes DI/CB/RB, machines & éclatés',
+      },
+      {
         route: 'nozzle-heating-bench',
         navLabel: 'Banc Chauffe Buse',
         subtitle: 'Colliers, THC, spirale Mono & gains',
@@ -214,6 +219,7 @@ const COMPACT_SUMMARIES: Record<string, string> = {
   planner: 'Kanban et jalons projets techniques',
   'interactive-product': 'Sélecteur buses A–D et gammes',
   'hotrunner-ranges': 'Plaques, épaisseurs et options gammes',
+  'hotrunner-glossary': 'Codes DI/CB/RB, machines et éclatés',
   'nozzle-heating-bench': 'Colliers, THC et profil thermique',
   'modeler-3d': 'Configurateur bloc et passerelle SW',
   'injection-3d': 'Presse coupe et 5 buses',

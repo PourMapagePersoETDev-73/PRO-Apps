@@ -2,6 +2,7 @@ export type BuiltinRouteId =
   | 'launcher'
   | 'interactive-product'
   | 'hotrunner-ranges'
+  | 'hotrunner-glossary'
   | 'dilatation'
   | 'thermobar'
   | 'torque'

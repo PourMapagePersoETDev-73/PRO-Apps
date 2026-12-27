@@ -37,6 +37,21 @@ export const DEFAULT_APPS: LauncherAppItem[] = [
     createdAt: '2026-12-23T12:00:00.000Z',
   },
   {
+    id: 'app-hotrunner-glossary',
+    title: 'Lexique Bloc Chaud & Éclatés',
+    subtitle: 'Codes DI/CB/RB, machines Méry & Modulflow',
+    description:
+      'Vocabulaire complet bloc chaud (DI distributeur, CB corps de buse, RB reçu de buse, EM, PT, VR, RH…), machines d’usinage Méry et vues éclatées/coupes réalistes cliquables dont la séparation plaque client Modulflow.',
+    category: 'Ingénierie',
+    icon: 'book-open',
+    accentColor: '#D97706',
+    isBuiltin: true,
+    builtinRoute: 'hotrunner-glossary',
+    pinned: true,
+    kind: 'builtin',
+    createdAt: '2026-12-27T10:20:00.000Z',
+  },
+  {
     id: 'app-dilatation',
     title: 'Dilatation Thermique',
     subtitle: 'Calcul ΔL = L₀ · α · ΔT',

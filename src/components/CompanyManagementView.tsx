@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  Calculator,
   Download,
   Factory,
   RotateCcw,
@@ -8,6 +9,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { FactoryCostCalculatorPanel } from './FactoryCostCalculatorPanel';
 
 interface TeamPoleInput {
   id: 'be' | 'prod' | 'supply' | 'admin';
@@ -97,6 +99,7 @@ function fmtCompactEur(n: number): string {
 
 export function CompanyManagementView() {
   const [state, setState] = useState<CompanyFinanceState>(loadFinanceState);
+  const [activeTab, setActiveTab] = useState<'pnl' | 'factory_cost'>('pnl');
 
   useEffect(() => {
     try {
@@ -358,6 +361,7 @@ export function CompanyManagementView() {
             </h1>
           </div>
 
+          {activeTab === 'pnl' && (
           <div className="flex items-center gap-2 shrink-0">
             <div className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-md">
               <button
@@ -402,9 +406,44 @@ export function CompanyManagementView() {
               <span>Exporter CSV</span>
             </button>
           </div>
+          )}
+        </div>
+
+        {/* Module Sub-Tabs */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 border-t border-slate-100 flex flex-wrap items-center gap-2 py-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('pnl')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'pnl'
+                ? 'bg-[#0B192C] text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Compte de résultat &amp; Rentabilité</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('factory_cost')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'factory_cost'
+                ? 'bg-sky-700 text-white'
+                : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
+            }`}
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span>Prix de revient usine &amp; Taux horaire (CSV)</span>
+          </button>
         </div>
       </div>
 
+      {activeTab === 'factory_cost' ? (
+        <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+          <FactoryCostCalculatorPanel />
+        </div>
+      ) : (
+      <>
       {/* Scenario Strip */}
       <div className="bg-slate-100/90 border-b border-slate-200">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -1202,6 +1241,8 @@ export function CompanyManagementView() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

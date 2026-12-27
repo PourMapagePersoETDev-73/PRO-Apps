@@ -39,6 +39,11 @@ function getPreviewConfig(app: LauncherAppItem): PreviewConfig {
         imageSrc: hotrunnerOptimaxCleanImg,
         caption: '6 gammes · Plaques, vérins & entraxes',
       };
+    case 'hotrunner-glossary':
+      return {
+        imageSrc: hotrunnerModulflowImg,
+        caption: 'Modulflow, Optimax goulotte · DI, CB, RB',
+      };
     case 'nozzle-heating-bench':
       return {
         imageSrc: moduleNozzleBenchImg,

@@ -10,6 +10,7 @@ import {
 import { METHOD_SCENARIOS, METHODOLOGY_CONCEPTS } from '../data/methodologyData';
 import { MATERIALS as THERMOBAR_MATERIALS } from '../data/thermobarMaterials';
 import { A3_SHEETS_2025, ISO_STANDARDS } from '../data/qualityAndA3Data';
+import { HOTRUNNER_GLOSSARY_TERMS } from '../data/hotrunnerGlossaryData';
 import type { BuiltinRouteId, LauncherAppItem } from '../types/app';
 
 export interface DeepSearchTarget {
@@ -81,6 +82,8 @@ const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
     'buse easytip techtip viscosite debit volume empreinte gamme optimax modulflow runflow stepflow lateral bimatiere pointe seuils polymeres matiere plastique',
   'hotrunner-ranges':
     'gammes hotrunner plaques epaisseurs manifold logement verin entraxe pression optimax modulflow runflow stepflow lateral bimatiere buses rf08 rf22 comparatif encombrement',
+  'hotrunner-glossary':
+    'lexique vocabulaire bloc chaud di distributeur cb corps buse rb recu em embout pt pointeau ba bague co collier tc thermocouple gc goulotte bx boitier harting vr verin rh rampe hydraulique pl plaque client modulflow optimax basculeur eclate coupe super ntj eumach',
   'nozzle-heating-bench':
     'chauffe buse collier thermocouple thc multizone monozone spirale spires pas variable longueur spire reservoir calorifique plastique z156 z832 zoppas acim jouanin h380 camera ir protocole depart protocole optimise facteur w kg masse acier cpk cp normalite gauss weibull anova taguchi rsm 135 essais 1799',
   'modeler-3d':
@@ -113,7 +116,7 @@ const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
     'stock securite client reservoir tampon surproduction cadence presse s20 s29 rupture',
   planner: 'planificateur etudes gantt jalons moulistes kanban charge be',
   'company-finance':
-    'gestion entreprise rentabilite p&l ebitda salaires batiment opex seuil point mort marge',
+    'gestion entreprise rentabilite p&l ebitda salaires batiment opex seuil point mort marge prix de revient usine taux horaire dirigeant cadre technicien operateur csv',
   'industry-40':
     'industrie 4.0 iiot capteurs cnc trs oee opc ua mqtt modbus mtconnect alertes broche vibration super ntj wt 150 ntj 100 wia schaublin eumach',
   company:
@@ -499,6 +502,20 @@ function buildDeepSearchEntries(): DeepSearchEntry[] {
       keywords: 'trajectoire mur gouffre bateau voiture yudo rachat 2020 2021 2022 2023 2024 2025 conjoncture social licenciements ca resultat net braquage 180',
     },
   ];
+
+  for (const term of HOTRUNNER_GLOSSARY_TERMS) {
+    entries.push(
+      makeEntry(
+        `glossary-${term.id}`,
+        `${term.code} · ${term.name}`,
+        `${term.category} — ${term.machines[0] ?? term.englishName}`,
+        'Lexique Bloc Chaud',
+        '#D97706',
+        { route: 'hotrunner-glossary' },
+        `${term.code} ${term.name} ${term.englishName} ${term.role} ${term.materials} ${term.machines.join(' ')} ${term.workshopNote}`
+      )
+    );
+  }
 
   for (const ct of companyTabs) {
     entries.push(

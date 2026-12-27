@@ -26,6 +26,7 @@ import { CompanyAndEnergyView, type CompanyTabId } from './components/CompanyAnd
 import { CompanyManagementView } from './components/CompanyManagementView';
 import { CustomAppView } from './components/CustomAppView';
 import { DilatationView } from './components/DilatationView';
+import { HotRunnerGlossaryView } from './components/HotRunnerGlossaryView';
 import { HotRunnerRangesView } from './components/HotRunnerRangesView';
 import { Industry40View } from './components/Industry40View';
 import { InteractiveProductView } from './components/InteractiveProductView';
@@ -178,6 +179,7 @@ function parseUrlState(): {
   if (
     appParam === 'interactive-product' ||
     appParam === 'hotrunner-ranges' ||
+    appParam === 'hotrunner-glossary' ||
     appParam === 'dilatation' ||
     appParam === 'thermobar' ||
     appParam === 'torque' ||
@@ -978,6 +980,8 @@ export default function App() {
       ? 'Interactive Product Possibility'
       : activeRoute === 'hotrunner-ranges'
       ? 'Gammes HotRunner'
+      : activeRoute === 'hotrunner-glossary'
+      ? 'Lexique Bloc Chaud & Éclatés'
       : activeRoute === 'dilatation'
       ? 'Dilatation Thermique'
       : activeRoute === 'thermobar'
@@ -1170,6 +1174,18 @@ export default function App() {
             onSendPlateToDilatation={(lengthMm, label) => {
               setDilatationPreset({ tempFinalC: 260, lengthMm, label });
               navigateTo('dilatation');
+            }}
+          />
+        )}
+
+        {activeRoute === 'hotrunner-glossary' && (
+          <HotRunnerGlossaryView
+            onOpenRanges={() => navigateTo('hotrunner-ranges', null, false)}
+            onOpenInteractiveProduct={() => navigateTo('interactive-product', null, false)}
+            onOpenCompanyMachines={() => {
+              setCompanyInitialTab('machines');
+              setCompanyTabNonce((n) => n + 1);
+              navigateTo('company', null, false);
             }}
           />
         )}
