@@ -31,9 +31,17 @@ import {
 } from '../data/mission1K2025Data';
 import {
   exportMission1FullDeckPptx,
+  exportMission1LightDeckPptx,
   exportMission1OnePagePptx,
 } from '../utils/exportMission1Pptx';
 import { assetUrl } from '../utils/assetUrl';
+import {
+  BrainstormingBoard,
+  BudgetSobreBoard,
+  FiveWhysBoard,
+  K2025GanttBoard,
+  QqoqccpBoard,
+} from './Mission1MethodsSection';
 
 type PanelTab = 'summary' | 'deck' | 'onepage';
 
@@ -47,10 +55,24 @@ const SLIDE_LABELS: Array<{ num: number; short: string }> = [
   { num: 7, short: 'Résultats' },
   { num: 8, short: 'Recul' },
   { num: 9, short: 'Compétences' },
-  { num: 10, short: 'Annexe 1 Coûts' },
-  { num: 11, short: 'Annexe 2 Gantt' },
-  { num: 12, short: 'Annexe 3 Pareto' },
-  { num: 13, short: 'Synthèse Outils' },
+  { num: 10, short: 'Ann. 1 Coûts' },
+  { num: 11, short: 'Ann. 2 Gantt 13s' },
+  { num: 12, short: 'Ann. 3 Gantt K2025' },
+  { num: 13, short: 'Ann. 4 Brainstorm/5P' },
+  { num: 14, short: 'Ann. 5 QQOQCCP/Budget' },
+  { num: 15, short: 'Ann. 6 Pareto' },
+  { num: 16, short: 'Synthèse Outils' },
+];
+
+const LIGHT_SLIDE_LABELS: Array<{ num: number; short: string }> = [
+  { num: 1, short: 'Mission' },
+  { num: 2, short: 'Analyser' },
+  { num: 3, short: 'Décider' },
+  { num: 4, short: 'Mise en œuvre' },
+  { num: 5, short: 'Outils' },
+  { num: 6, short: 'Résultats' },
+  { num: 7, short: 'Recul' },
+  { num: 8, short: 'Compétences' },
 ];
 
 function formatEur(val: number): string {
@@ -454,8 +476,9 @@ export function Mission1K2025Panel() {
   const [state, setState] = useState<Mission1K2025State>(loadMission1State);
   const [tab, setTab] = useState<PanelTab>('summary');
   const [editMode, setEditMode] = useState(false);
-  const [slideIndex, setSlideIndex] = useState(3); // Open directly on Slide 3 (MISSION)
-  const [exporting, setExporting] = useState<'none' | 'full' | 'one'>('none');
+  const [deckVersion, setDeckVersion] = useState<'light' | 'full'>('light');
+  const [slideIndex, setSlideIndex] = useState(1);
+  const [exporting, setExporting] = useState<'none' | 'full' | 'light' | 'one'>('none');
   const [pdfModal, setPdfModal] = useState<'none' | 'deck' | 'proposal'>('none');
 
   useEffect(() => {
@@ -473,6 +496,15 @@ export function Mission1K2025Panel() {
     setExporting('full');
     try {
       await exportMission1FullDeckPptx(state);
+    } finally {
+      setExporting('none');
+    }
+  };
+
+  const handleExportLight = async () => {
+    setExporting('light');
+    try {
+      await exportMission1LightDeckPptx(state);
     } finally {
       setExporting('none');
     }
@@ -545,10 +577,10 @@ export function Mission1K2025Panel() {
     }));
   };
 
-  const slideFooter = (num: number) => (
+  const slideFooter = (num: number, total = 16) => (
     <div className="pt-3 mt-4 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
       <span>{state.meta.footer}</span>
-      <span className="font-mono font-bold text-slate-700">{num} / 13</span>
+      <span className="font-mono font-bold text-slate-700">{num} / {total}</span>
     </div>
   );
 
@@ -558,7 +590,8 @@ export function Mission1K2025Panel() {
     badge: string,
     badgeDesc: string,
     num: number,
-    content: React.ReactNode
+    content: React.ReactNode,
+    total = 16
   ) => (
     <div className="bg-white rounded-xl border border-slate-300 shadow-sm p-5 sm:p-6 min-h-[470px] flex flex-col justify-between">
       <div className="space-y-4">
@@ -583,7 +616,7 @@ export function Mission1K2025Panel() {
           {content}
         </div>
       </div>
-      {slideFooter(num)}
+      {slideFooter(num, total)}
     </div>
   );
 
@@ -632,12 +665,22 @@ export function Mission1K2025Panel() {
 
           <button
             type="button"
+            onClick={handleExportLight}
+            disabled={exporting !== 'none'}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+          >
+            <Presentation className="w-3.5 h-3.5" />
+            <span>{exporting === 'light' ? 'Export…' : 'Light 8 slides (.pptx)'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportFull}
             disabled={exporting !== 'none'}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#0F766E] hover:bg-teal-600 text-white transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <Presentation className="w-3.5 h-3.5" />
-            <span>{exporting === 'full' ? 'Export…' : 'Deck Complet 13 slides (.pptx)'}</span>
+            <span>{exporting === 'full' ? 'Export…' : 'Complet 16 slides (.pptx)'}</span>
           </button>
 
           <button
@@ -666,8 +709,8 @@ export function Mission1K2025Panel() {
           {(
             [
               { id: 'summary', label: 'Résumé K2025 & Coûts / Flux', icon: FileSpreadsheet },
-              { id: 'deck', label: 'Présentation (1 page / étape · 13 slides)', icon: Presentation },
-              { id: 'onepage', label: '1 Page PPT & Outils (Pareto / 5M / 8D)', icon: Layers },
+              { id: 'deck', label: 'Présentation (Light 8 / Complète 16)', icon: Presentation },
+              { id: 'onepage', label: 'Méthodes & Outils (Concordance complète)', icon: Layers },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -986,7 +1029,7 @@ export function Mission1K2025Panel() {
                     onClick={() => setTab('onepage')}
                     className="text-[11px] font-bold text-[#0F5C6E] hover:underline cursor-pointer"
                   >
-                    Ouvrir outils Pareto / 5M / 8D →
+                    Ouvrir la chaîne complète des méthodes →
                   </button>
                 </div>
                 <table className="w-full text-xs text-left border-collapse">
@@ -1020,50 +1063,543 @@ export function Mission1K2025Panel() {
           </div>
         )}
 
-        {/* TAB 2: PRÉSENTATION 1 PAGE / ÉTAPE (13 SLIDES) */}
+        {/* TAB 2: PRÉSENTATION (VERSION LIGHT 8 SLIDES / VERSION COMPLÈTE 16 SLIDES) */}
         {tab === 'deck' && (
           <div className="space-y-4">
-            {/* Slide Navigation Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-300 rounded-xl p-2.5">
-              <div className="flex flex-wrap items-center gap-1">
-                {SLIDE_LABELS.map((s) => (
-                  <button
-                    key={s.num}
-                    type="button"
-                    onClick={() => setSlideIndex(s.num)}
-                    className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                      slideIndex === s.num
-                        ? 'bg-[#0F5C6E] text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {s.num}. {s.short}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+            {/* Version Switcher: Light Jury (8) vs Complète (16) */}
+            <div className="bg-white border border-slate-300 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-lg border border-slate-200 w-fit">
                 <button
                   type="button"
-                  onClick={() => setSlideIndex((i) => (i > 1 ? i - 1 : 13))}
-                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-                  aria-label="Slide précédente"
+                  onClick={() => {
+                    setDeckVersion('light');
+                    setSlideIndex(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                    deckVersion === 'light'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-200'
+                  }`}
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  Version Light Jury (8 slides)
                 </button>
-                <span className="text-xs font-mono font-bold text-slate-700 px-1">
-                  {slideIndex}/13
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeckVersion('full');
+                    setSlideIndex(3);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                    deckVersion === 'full'
+                      ? 'bg-[#0F5C6E] text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  Version Complète (16 slides)
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 text-[11px] text-slate-600">
+                <span>
+                  {deckVersion === 'light'
+                    ? 'Format compact VAE : 1 slide / étape + 1 slide Outils dédiée (idéal pour 8 missions).'
+                    : 'Format archive détaillée : couverture, trame, 7 étapes et 7 annexes complètes.'}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSlideIndex((i) => (i < 13 ? i + 1 : 1))}
-                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-                  aria-label="Slide suivante"
+                  onClick={deckVersion === 'light' ? handleExportLight : handleExportFull}
+                  disabled={exporting !== 'none'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                    deckVersion === 'light'
+                      ? 'bg-emerald-600 hover:bg-emerald-500'
+                      : 'bg-[#0F766E] hover:bg-teal-600'
+                  }`}
                 >
-                  <ArrowRight className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {deckVersion === 'light'
+                      ? exporting === 'light'
+                        ? 'Export…'
+                        : 'Exporter Light (.pptx)'
+                      : exporting === 'full'
+                        ? 'Export…'
+                        : 'Exporter Complète (.pptx)'}
+                  </span>
                 </button>
               </div>
             </div>
 
+            {/* Slide Navigation Pills */}
+            {(() => {
+              const labels = deckVersion === 'light' ? LIGHT_SLIDE_LABELS : SLIDE_LABELS;
+              const total = labels.length;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-300 rounded-xl p-2.5">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {labels.map((s) => (
+                      <button
+                        key={`${deckVersion}-${s.num}`}
+                        type="button"
+                        onClick={() => setSlideIndex(s.num)}
+                        className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                          slideIndex === s.num
+                            ? deckVersion === 'light'
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-[#0F5C6E] text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        {s.num}. {s.short}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSlideIndex((i) => (i > 1 ? i - 1 : total))}
+                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                      aria-label="Slide précédente"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-xs font-mono font-bold text-slate-700 px-1">
+                      {slideIndex}/{total}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSlideIndex((i) => (i < total ? i + 1 : 1))}
+                      className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                      aria-label="Slide suivante"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* VERSION LIGHT JURY (8 SLIDES) */}
+            {deckVersion === 'light' && slideIndex === 1 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'MISSION',
+                'Contexte, objectif chiffré, délai, contraintes, rôle & gouvernance',
+                1,
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-[#0F5C6E] text-white">
+                            <th className="py-2 px-3 text-left w-32">Rubrique</th>
+                            <th className="py-2 px-3 text-left">Synthèse</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {state.mission.rows.map((row) => (
+                            <tr key={row.id}>
+                              <td className="py-1.5 px-3 font-bold text-[#0B192C] bg-slate-50/70">
+                                {row.label}
+                              </td>
+                              <td className="py-1.5 px-3 text-slate-800">{row.value}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="lg:col-span-4 space-y-2 text-center">
+                      <div className="rounded-lg bg-[#0B192C] text-white px-3 py-2">
+                        <p className="text-[11px] font-extrabold">{state.mission.org.boss}</p>
+                        <p className="text-[10px] text-slate-300">{state.mission.org.bossSub}</p>
+                      </div>
+                      <p className="text-[10px] text-slate-600 font-semibold">▲ choix · ▼ coordination</p>
+                      <div className="rounded-lg bg-[#D95D1E] text-white px-3 py-2">
+                        <p className="text-[11px] font-extrabold">{state.mission.org.lead}</p>
+                        <p className="text-[10px] text-amber-100">{state.mission.org.leadSub}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] text-slate-700">
+                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.china}</div>
+                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.france}</div>
+                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.factory}</div>
+                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.korea}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+                    <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-800">
+                      <span className="font-extrabold text-[#0F5C6E]">Budget sobre : </span>
+                      {state.budget.principle}
+                    </div>
+                    <div className="rounded-lg bg-[#FFF4E8] border border-dashed border-[#D95D1E] px-3 py-2 text-[#9A3412] font-semibold">
+                      {state.mission.todoBudgetVolume}
+                    </div>
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 2 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'ANALYSER',
+                'Existant technique, structure de coût, délai & causes racines (5 Pourquoi)',
+                2,
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-7 space-y-3">
+                      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                        <table className="w-full text-[11px]">
+                          <thead>
+                            <tr className="bg-[#0F5C6E] text-white">
+                              <th className="py-1.5 px-2.5 text-left">Classe</th>
+                              <th className="py-1.5 px-2.5 text-left">Buses (avant)</th>
+                              <th className="py-1.5 px-2.5 text-left">Dist. (avant)</th>
+                              <th className="py-1.5 px-2.5 text-left">Cible</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {state.analyser.diameterClasses.map((row) => (
+                              <tr key={row.id}>
+                                <td className="py-1.5 px-2.5 font-bold text-[#0B192C]">{row.classe}</td>
+                                <td className="py-1.5 px-2.5 text-slate-700">{row.busesBefore}</td>
+                                <td className="py-1.5 px-2.5 text-slate-700">{row.manifoldsBefore}</td>
+                                <td className={`py-1.5 px-2.5 font-semibold ${row.isPending ? 'text-[#D95D1E]' : 'text-slate-900'}`}>
+                                  {row.target}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Épaisseur dist. : <strong className="text-[#0F5C6E]">Runipsys {state.analyser.runipsysThickness}</strong> vs{' '}
+                          <strong>Concurrents {state.analyser.competitorsThickness}</strong>
+                        </span>
+                        <span className="text-slate-600">{state.analyser.thicknessConsequence}</span>
+                      </div>
+                    </div>
+                    <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-2.5">
+                      <p className="text-[11px] font-extrabold text-[#0B192C] text-center mb-1">
+                        Coût 6 pts (€) · Transport {margins.modulflowTransportPct}–{margins.optimaxTransportPct} %
+                      </p>
+                      <CostStackedBarSvg costs={state.costs} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+                    {state.fiveWhys.chains.slice(0, 3).map((ch) => (
+                      <div key={ch.id} className="rounded-lg bg-white border border-slate-200 p-2.5">
+                        <p className="font-extrabold text-[#0F5C6E]">{ch.title}</p>
+                        <p className="text-slate-600 mt-0.5 line-clamp-2">
+                          <span className="font-bold text-slate-800">Cause racine : </span>
+                          {ch.rootCause}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 3 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'DÉCIDER',
+                'Arbitrages retenus & matrice pondérée /5 (présentés à Jin)',
+                3,
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-7 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                      <table className="w-full text-[11px]">
+                        <thead>
+                          <tr className="bg-[#0F5C6E] text-white">
+                            <th className="py-1.5 px-2.5 text-left">Élément</th>
+                            <th className="py-1.5 px-2.5 text-left">Décision</th>
+                            <th className="py-1.5 px-2.5 text-left">Raison</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {state.decider.rows.map((r) => (
+                            <tr key={r.id}>
+                              <td className="py-1.5 px-2.5 font-bold text-[#0B192C]">{r.element}</td>
+                              <td className="py-1.5 px-2.5 font-semibold text-[#0F5C6E]">{r.decision}</td>
+                              <td className="py-1.5 px-2.5 text-slate-700">{r.reason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                      <table className="w-full text-[11px]">
+                        <thead>
+                          <tr className="bg-[#0B192C] text-white">
+                            <th className="py-1.5 px-2 text-left">Critère (poids)</th>
+                            <th className="py-1.5 px-1.5 text-center">Yudo</th>
+                            <th className="py-1.5 px-1.5 text-center bg-[#0F5C6E]">Hybride</th>
+                            <th className="py-1.5 px-1.5 text-center">Sans pl.</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {state.decider.matrix.map((m) => (
+                            <tr key={m.id}>
+                              <td className="py-1.5 px-2 font-semibold text-slate-800">
+                                {m.criterion} <span className="text-slate-400 font-mono">({m.weight}%)</span>
+                              </td>
+                              <td className="py-1.5 px-1.5 text-center font-mono">{m.standardYudo}</td>
+                              <td className="py-1.5 px-1.5 text-center font-mono font-bold text-[#0F5C6E] bg-teal-50/60">
+                                {m.hybridRetained}
+                              </td>
+                              <td className="py-1.5 px-1.5 text-center font-mono">{m.modulflowNoPlate}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-slate-100 font-extrabold">
+                            <td className="py-1.5 px-2 text-[#0B192C]">Total pondéré /5</td>
+                            <td className="py-1.5 px-1.5 text-center font-mono">{matrixTotals.standardYudo.toFixed(2)}</td>
+                            <td className="py-1.5 px-1.5 text-center font-mono text-[#0F5C6E] bg-teal-50">
+                              {matrixTotals.hybridRetained.toFixed(2)}
+                            </td>
+                            <td className="py-1.5 px-1.5 text-center font-mono">{matrixTotals.modulflowNoPlate.toFixed(2)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#FFF4E8] border border-dashed border-[#D95D1E] px-3 py-2 text-[11px] font-semibold text-[#9A3412]">
+                    Date de validation : {state.decider.decisionDate} · {state.decider.todoNote}
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 4 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'MISE EN ŒUVRE',
+                'Rétroplanning K2025 (Mai → Oct. 2025), pilotage QQOQCCP & budget sobre',
+                4,
+                <div className="space-y-3">
+                  <K2025GanttBoard k2025Gantt={state.k2025Gantt} />
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-[11px]">
+                    <div className="lg:col-span-7 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                      <table className="w-full text-[10px]">
+                        <thead>
+                          <tr className="bg-[#0F5C6E] text-white">
+                            <th className="py-1 px-2 text-left">QQOQCCP</th>
+                            <th className="py-1 px-2 text-left">Pièces &amp; montage</th>
+                            <th className="py-1 px-2 text-left">Marketing / Docs</th>
+                            <th className="py-1 px-2 text-left">Goodies / Stand</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {state.qqoqccp.rows.slice(0, 4).map((r) => (
+                            <tr key={r.id}>
+                              <td className="py-1 px-2 font-extrabold text-[#0B192C] whitespace-nowrap">{r.label}</td>
+                              <td className="py-1 px-2 text-slate-700">{r.partsAndBuild}</td>
+                              <td className="py-1 px-2 text-slate-700">{r.marketingAndDocs}</td>
+                              <td className="py-1 px-2 text-slate-700">{r.goodiesAndStand}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-2.5 space-y-1.5">
+                      <p className="font-extrabold text-[#0B192C]">Synthèse Budget sobre</p>
+                      <p className="text-slate-600">{state.budget.principle}</p>
+                      <div className="space-y-1 pt-1">
+                        {state.budget.rows.slice(0, 4).map((b) => (
+                          <div key={b.id} className="flex items-center justify-between gap-2 text-[10px] border-b border-slate-100 pb-0.5">
+                            <span className="font-medium text-slate-800 truncate">{b.item}</span>
+                            <span className={`font-mono font-bold whitespace-nowrap ${b.isPending ? 'text-[#D95D1E]' : 'text-[#0F5C6E]'}`}>
+                              {b.amountEur}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 5 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                'Enchaînement méthodologique & boîte à outils (Slide dédiée)',
+                'OUTILS',
+                'Chaîne logique 1 → 7 : Brainstorming, 5 Pourquoi / 5M, Pareto, Matrice, QQOQCCP, Gantt, 8D',
+                5,
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 text-[10px]">
+                    {[
+                      { n: '1', t: 'Brainstorming', s: 'Ouvrir pistes' },
+                      { n: '2', t: '5 Pourquoi / 5M', s: 'Causes racines' },
+                      { n: '3', t: 'Pareto 80/20', s: 'Trier les Ø' },
+                      { n: '4', t: 'Matrice /5', s: 'Arbitrer (Jin)' },
+                      { n: '5', t: 'QQOQCCP', s: 'Organiser' },
+                      { n: '6', t: 'Budget & Gantt', s: 'Mai → Oct.' },
+                      { n: '7', t: '8D (D0→D8)', s: 'Capitaliser' },
+                    ].map((st) => (
+                      <div key={st.n} className="rounded-lg bg-[#0B192C] text-white p-2 text-center">
+                        <p className="font-mono text-amber-400 font-bold text-[9px]">Étape {st.n}</p>
+                        <p className="font-extrabold leading-tight">{st.t}</p>
+                        <p className="text-[9px] text-slate-300 mt-0.5">{st.s}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    <div className="lg:col-span-6 bg-white rounded-lg border border-slate-200 p-2.5">
+                      <p className="text-[11px] font-extrabold text-[#0B192C] mb-1">
+                        Pareto 80/20 des diamètres {state.pareto.isDemoData ? '(Exemple)' : '(À compléter)'}
+                      </p>
+                      <ParetoSvgChart rows={state.pareto.rows} isDemoData={state.pareto.isDemoData} />
+                    </div>
+                    <div className="lg:col-span-6 bg-white rounded-lg border border-slate-200 p-2.5">
+                      <p className="text-[11px] font-extrabold text-[#0B192C] mb-1">
+                        Ishikawa (5M) de la complexité &amp; du prix
+                      </p>
+                      <IshikawaFishboneSvg ishikawa={state.ishikawa} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[10px]">
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
+                      <p className="font-extrabold text-[#0F5C6E] mb-1">Brainstorming ({state.brainstorming.items.length} pistes)</p>
+                      <ul className="space-y-0.5 text-slate-700 list-disc list-inside">
+                        {state.brainstorming.items.slice(0, 3).map((b) => (
+                          <li key={b.id}>
+                            <strong className="text-slate-900">{b.status} :</strong> {b.idea}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5">
+                      <p className="font-extrabold text-[#0F5C6E] mb-1">8D — {state.eightD.problemTitle}</p>
+                      <ul className="space-y-0.5 text-slate-700 list-disc list-inside">
+                        {state.eightD.steps.filter((s) => ['D2', 'D4', 'D6', 'D8'].includes(s.code)).map((s) => (
+                          <li key={s.code}>
+                            <strong className="text-slate-900">{s.code} ({s.title}) :</strong> {s.content}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 6 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'RÉSULTATS',
+                'Avant / après, évolution du prix du point, preuves & retour stand K2025',
+                6,
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
+                      <table className="w-full text-[11px]">
+                        <thead>
+                          <tr className="bg-[#0F5C6E] text-white">
+                            <th className="py-1.5 px-2.5 text-left">Indicateur</th>
+                            <th className="py-1.5 px-2.5 text-left">Avant</th>
+                            <th className="py-1.5 px-2.5 text-left">Résultat</th>
+                            <th className="py-1.5 px-2.5 text-left">Preuve</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {state.resultats.rows.map((r) => (
+                            <tr key={r.id}>
+                              <td className="py-1.5 px-2.5 font-bold text-[#0B192C]">{r.indicator}</td>
+                              <td className="py-1.5 px-2.5 text-slate-600">{r.before}</td>
+                              <td className={`py-1.5 px-2.5 font-semibold ${r.isPending ? 'text-[#D95D1E]' : 'text-emerald-700'}`}>
+                                {r.result}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-slate-600">{r.proof}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-2.5">
+                      <p className="text-[11px] font-extrabold text-[#0B192C] text-center mb-1">
+                        Prix du point d’injection (€)
+                      </p>
+                      <PointPriceBarSvg costs={state.costs} />
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs text-slate-800">
+                    <span className="font-extrabold text-[#0F5C6E]">Retour stand &amp; suite : </span>
+                    {state.resultats.standFeedback}
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 7 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'RECUL',
+                'Réussites, limites, enseignements & ce que je ferais aujourd’hui',
+                7,
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="rounded-xl bg-white border border-emerald-200 overflow-hidden">
+                      <div className="bg-[#0F5C6E] text-white px-3 py-2 text-xs font-extrabold">Réussites</div>
+                      <p className="p-3 text-xs text-slate-800 leading-relaxed">{state.recul.successes}</p>
+                    </div>
+                    <div className="rounded-xl bg-white border border-amber-200 overflow-hidden">
+                      <div className="bg-amber-700 text-white px-3 py-2 text-xs font-extrabold">Limites</div>
+                      <p className="p-3 text-xs text-slate-800 leading-relaxed">{state.recul.limits}</p>
+                    </div>
+                    <div className="rounded-xl bg-white border border-slate-300 overflow-hidden">
+                      <div className="bg-[#0B192C] text-white px-3 py-2 text-xs font-extrabold">Ce que je ferais aujourd’hui</div>
+                      <p className="p-3 text-xs text-slate-800 leading-relaxed">{state.recul.todayUpgrade}</p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[#0B192C] text-white p-4 text-center">
+                    <p className="text-sm font-serif italic text-amber-100">« {state.recul.keyQuote} »</p>
+                  </div>
+                </div>,
+                8
+              )}
+
+            {deckVersion === 'light' && slideIndex === 8 &&
+              slideChrome(
+                `LIGHT · ${state.meta.missionEyebrow}`,
+                state.meta.missionTitle,
+                'COMPÉTENCES',
+                'Alignement avec le référentiel Ingénieur Génie Industriel UTT · RNCP37743',
+                8,
+                <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-[#0F5C6E] text-white">
+                        <th className="py-2 px-3 text-left w-48">Bloc RNCP37743</th>
+                        <th className="py-2 px-3 text-left">Ce que j’ai fait</th>
+                        <th className="py-2 px-3 text-left w-44">Preuve associée</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {state.competences.rows.map((row) => (
+                        <tr key={row.id}>
+                          <td className="py-2 px-3 font-extrabold text-[#0B192C]">{row.block}</td>
+                          <td className="py-2 px-3 text-slate-800">{row.action}</td>
+                          <td className="py-2 px-3 font-semibold text-[#0F5C6E]">{row.proof}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>,
+                8
+              )}
+
+            {/* VERSION COMPLÈTE (16 SLIDES — CONSERVÉE INTÉGRALEMENT) */}
+            {deckVersion === 'full' && (
+            <>
             {/* Active Slide */}
             {slideIndex === 1 && (
               <div className="rounded-xl bg-[#0B192C] text-white p-8 sm:p-12 min-h-[440px] flex flex-col justify-between border border-slate-800 shadow-sm">
@@ -1696,17 +2232,69 @@ export function Mission1K2025Panel() {
 
             {slideIndex === 12 &&
               slideChrome(
-                'ANNEXE 3 · Mission 1 · Pareto des diamètres',
+                'ANNEXE 3 · Mission 1 · Gantt Projet Salon K2025',
+                state.k2025Gantt.title,
+                'MISE EN ŒUVRE',
+                'Rétroplanning opérationnel de mai à octobre 2025 (distinct du délai production 13 sem.)',
+                12,
+                <K2025GanttBoard k2025Gantt={state.k2025Gantt} />
+              )}
+
+            {slideIndex === 13 &&
+              slideChrome(
+                'ANNEXE 4 · Mission 1 · Brainstorming & 5 Pourquoi',
+                'Rechercher les solutions puis remonter aux causes racines',
+                'ANALYSER',
+                'Brainstorming initial FR–CN + 2 chaînes 5 Pourquoi (coût /pt & délai)',
+                13,
+                <div className="space-y-4">
+                  <BrainstormingBoard
+                    brainstorming={state.brainstorming}
+                    editMode={editMode}
+                    onChange={(brainstorming) => setState((prev) => ({ ...prev, brainstorming }))}
+                  />
+                  <FiveWhysBoard
+                    fiveWhys={state.fiveWhys}
+                    editMode={editMode}
+                    onChange={(fiveWhys) => setState((prev) => ({ ...prev, fiveWhys }))}
+                  />
+                </div>
+              )}
+
+            {slideIndex === 14 &&
+              slideChrome(
+                'ANNEXE 5 · Mission 1 · QQOQCCP & Budget sobre',
+                'Organiser pièces, marketing, goodies et moyens sans budget dédié',
+                'MISE EN ŒUVRE',
+                'Cadrage QQOQCCP multi-sites + stratégie appui groupe Yudo & interne FR',
+                14,
+                <div className="space-y-4">
+                  <QqoqccpBoard
+                    qqoqccp={state.qqoqccp}
+                    editMode={editMode}
+                    onChange={(qqoqccp) => setState((prev) => ({ ...prev, qqoqccp }))}
+                  />
+                  <BudgetSobreBoard
+                    budget={state.budget}
+                    editMode={editMode}
+                    onChange={(budget) => setState((prev) => ({ ...prev, budget }))}
+                  />
+                </div>
+              )}
+
+            {slideIndex === 15 &&
+              slideChrome(
+                'ANNEXE 6 · Mission 1 · Pareto des diamètres',
                 state.meta.missionTitle,
                 'ANALYSER',
                 'Saisissez vos données réelles (2 à 3 ans) pour générer le Pareto 80/20',
-                12,
+                15,
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                     <div className="lg:col-span-6 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold text-slate-700">
-                          Tableau editable (calcul automatique % &amp; % cumulé)
+                          Tableau éditable (calcul automatique % &amp; % cumulé)
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1799,29 +2387,126 @@ export function Mission1K2025Panel() {
                 </div>
               )}
 
-            {slideIndex === 13 && (
+            {slideIndex === 16 && (
               <div className="rounded-xl border border-slate-300 bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-extrabold text-[#0B192C]">
-                    Aperçu rapide de la Slide 13 (Synthèse 1 Page PPT : Pareto + Ishikawa 5M + 8D + Matrice)
+                    Aperçu rapide de la Slide 16 (Synthèse 1 Page PPT : Chaîne des outils complète)
                   </p>
                   <button
                     type="button"
                     onClick={() => setTab('onepage')}
                     className="text-xs font-bold text-[#D95D1E] hover:underline cursor-pointer"
                   >
-                    Ouvrir en plein écran &amp; éditer les outils →
+                    Ouvrir &amp; éditer toute la chaîne méthodologique →
                   </button>
                 </div>
                 <IshikawaFishboneSvg ishikawa={state.ishikawa} />
               </div>
             )}
+            </>
+            )}
           </div>
         )}
 
-        {/* TAB 3: 1 PAGE PPT & OUTILS (EXTRACTABLE & MODIFIABLE) */}
+        {/* TAB 3: CHAÎNE COMPLÈTE DES MÉTHODES & OUTILS (CONCORDANCE) */}
         {tab === 'onepage' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* Logical Method Chain Banner */}
+            <div className="rounded-2xl bg-[#0B192C] text-white p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
+                    CONCORDANCE MÉTHODOLOGIQUE MISSION 1 · K2025
+                  </p>
+                  <h4 className="text-base font-extrabold text-white">
+                    Enchaînement logique des 7 étapes &amp; outils (du brainstorming au salon K2025)
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportFull}
+                  disabled={exporting !== 'none'}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0F766E] hover:bg-teal-600 text-white cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exporter tout (16 slides .pptx)</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]">
+                {[
+                  { n: '1', t: 'Brainstorming', s: 'Ouvrir les pistes' },
+                  { n: '2', t: '5 Pourquoi / 5M', s: 'Causes racines' },
+                  { n: '3', t: 'Pareto 80/20', s: 'Trier les Ø' },
+                  { n: '4', t: 'Matrice /5', s: 'Décider (Jin)' },
+                  { n: '5', t: 'QQOQCCP', s: 'Fab / Mkt / Goodies' },
+                  { n: '6', t: 'Budget & Gantt', s: 'Sobre · Mai→Oct.' },
+                  { n: '7', t: '8D (D0→D8)', s: 'Capitaliser' },
+                ].map((step) => (
+                  <div key={step.n} className="rounded-lg bg-slate-800/90 border border-slate-700 px-2.5 py-2">
+                    <p className="text-[10px] font-mono font-bold text-amber-400">Étape {step.n}</p>
+                    <p className="font-extrabold text-white leading-tight">{step.t}</p>
+                    <p className="text-[10px] text-slate-300 leading-tight mt-0.5">{step.s}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Étape 1 : Brainstorming */}
+            <div className="bg-white rounded-2xl border border-slate-300 p-5 space-y-3 shadow-xs">
+              <h5 className="text-sm font-extrabold text-[#0B192C]">
+                1 · Brainstorming initial — Recherche de solutions (Mai 2025)
+              </h5>
+              <BrainstormingBoard
+                brainstorming={state.brainstorming}
+                editMode={editMode}
+                onChange={(brainstorming) => setState((prev) => ({ ...prev, brainstorming }))}
+              />
+            </div>
+
+            {/* Étape 2 : 5 Pourquoi */}
+            <div className="bg-white rounded-2xl border border-slate-300 p-5 space-y-3 shadow-xs">
+              <h5 className="text-sm font-extrabold text-[#0B192C]">
+                2 · 5 Pourquoi — Causes racines coût &amp; délai
+              </h5>
+              <FiveWhysBoard
+                fiveWhys={state.fiveWhys}
+                editMode={editMode}
+                onChange={(fiveWhys) => setState((prev) => ({ ...prev, fiveWhys }))}
+              />
+            </div>
+
+            {/* Étape 5 & 6 : QQOQCCP + Budget sobre + Gantt K2025 */}
+            <div className="bg-white rounded-2xl border border-slate-300 p-5 space-y-4 shadow-xs">
+              <h5 className="text-sm font-extrabold text-[#0B192C]">
+                5 · QQOQCCP — Organisation (Fab. pièces, Marketing, Goodies &amp; Stand)
+              </h5>
+              <QqoqccpBoard
+                qqoqccp={state.qqoqccp}
+                editMode={editMode}
+                onChange={(qqoqccp) => setState((prev) => ({ ...prev, qqoqccp }))}
+              />
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-300 p-5 space-y-4 shadow-xs">
+              <h5 className="text-sm font-extrabold text-[#0B192C]">
+                6A · Budget sobre (sans budget dédié : appui groupe Yudo &amp; interne FR)
+              </h5>
+              <BudgetSobreBoard
+                budget={state.budget}
+                editMode={editMode}
+                onChange={(budget) => setState((prev) => ({ ...prev, budget }))}
+              />
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-300 p-5 space-y-3 shadow-xs">
+              <h5 className="text-sm font-extrabold text-[#0B192C]">
+                6B · {state.k2025Gantt.title}
+              </h5>
+              <K2025GanttBoard k2025Gantt={state.k2025Gantt} />
+            </div>
+
+            {/* Synthèse 1 Page PPT (Pareto, Ishikawa 5M, 8D, Matrice) */}
             <div className="bg-white rounded-2xl border-2 border-[#0B192C] shadow-md p-5 sm:p-6 space-y-5">
               {/* Slide 1-page header */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">

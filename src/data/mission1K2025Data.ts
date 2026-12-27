@@ -93,6 +93,54 @@ export interface MethodChecklistRow {
   proof: string;
 }
 
+export interface BrainstormingItem {
+  id: string;
+  axis: 'Produit / Architecture' | 'Gamme / Diamètres' | 'Logistique / Délai' | 'Budget / Salon K2025';
+  idea: string;
+  origin: string;
+  status: 'Retenue' | 'En parallèle' | 'Écartée' | 'À compléter';
+  impact: string;
+}
+
+export interface QqoqccpRow {
+  id: string;
+  letter: string;
+  label: string;
+  partsAndBuild: string;
+  marketingAndDocs: string;
+  goodiesAndStand: string;
+}
+
+export interface BudgetResourceRow {
+  id: string;
+  item: string;
+  owner: 'Groupe Yudo' | 'Interne FR' | 'Externe' | 'À confirmer';
+  amountEur: string;
+  note: string;
+  isPending?: boolean;
+}
+
+export interface FiveWhyChain {
+  id: string;
+  title: string;
+  symptom: string;
+  whys: string[];
+  rootCause: string;
+  countermeasure: string;
+}
+
+export interface K2025GanttTask {
+  id: string;
+  stream: 'Technique' | 'Fab. & Flux' | 'Marketing' | 'Salon K2025';
+  label: string;
+  owner: string;
+  /** Offset in months relative to May 1, 2025 (0 = Mai, 1 = Juin, 2 = Juil., 3 = Août, 4 = Sept., 5 = Oct.) */
+  startMonth: number;
+  durationMonths: number;
+  milestoneLabel?: string;
+  isPending?: boolean;
+}
+
 export interface Mission1K2025State {
   meta: {
     headerEyebrow: string;
@@ -204,6 +252,28 @@ export interface Mission1K2025State {
     steps: EightDStep[];
   };
   methodsChecklist: MethodChecklistRow[];
+  brainstorming: {
+    sessionNote: string;
+    items: BrainstormingItem[];
+  };
+  qqoqccp: {
+    objective: string;
+    rows: QqoqccpRow[];
+  };
+  budget: {
+    principle: string;
+    rows: BudgetResourceRow[];
+    todoNote: string;
+  };
+  fiveWhys: {
+    chains: FiveWhyChain[];
+  };
+  k2025Gantt: {
+    title: string;
+    note: string;
+    tasks: K2025GanttTask[];
+    todoNote: string;
+  };
   sixCriteria: {
     problematique: string;
     responsabilite: string;
@@ -610,18 +680,225 @@ export const DEFAULT_MISSION1_K2025_STATE: Mission1K2025State = {
     ],
   },
   methodsChecklist: [
-    { id: 'mc-1', method: 'WBS et rétroplanning à rebours', used: 'Oui', proof: 'Planning du projet, tableur de suivi' },
-    { id: 'mc-2', method: 'Analyse de la valeur, DFM par sous-ensemble', used: 'Oui', proof: 'Coûts cibles par sous-ensemble' },
-    { id: 'mc-3', method: 'Voix du client', used: 'Oui', proof: 'Retours du stand, support Italie, benchmark' },
-    { id: 'mc-4', method: 'Simulation SolidWorks (thermique)', used: 'Oui', proof: 'Capture simulation comparée à l’essai Modulflow' },
-    { id: 'mc-5', method: 'Pareto 80/20 (diamètres & coûts)', used: 'À confirmer', proof: 'Données 2–3 ans à extraire' },
-    { id: 'mc-6', method: 'Ishikawa · 5M', used: 'À confirmer', proof: 'Compte rendu / atelier brainstorming' },
-    { id: 'mc-7', method: 'Brainstorming multi-sites', used: 'À confirmer', proof: 'Notes de réunion Chine–France' },
+    { id: 'mc-1', method: 'Brainstorming initial (recherche de pistes)', used: 'Oui', proof: 'Comptes rendus réunions FR–CN / synthèse ci-dessous' },
+    { id: 'mc-2', method: '5 Pourquoi (causes racines coût & délai)', used: 'Oui', proof: '2 chaînes structurées (coût /pt & délai K2025)' },
+    { id: 'mc-3', method: 'Ishikawa · 5M (cartographie facteurs)', used: 'À confirmer', proof: 'Structuré depuis les faits K2025 — à valider en revue' },
+    { id: 'mc-4', method: 'Pareto 80/20 (diamètres & coûts)', used: 'À confirmer', proof: 'Trame prête — extraction 2–3 ans à saisir' },
+    { id: 'mc-5', method: 'Analyse de la valeur / DFM & Matrice pondérée', used: 'Oui', proof: 'Arbitrage composant par composant & matrice /5' },
+    { id: 'mc-6', method: 'QQOQCCP (fab. pièces, marketing, goodies)', used: 'Oui', proof: 'Plan d’organisation 3 lots (dates/coûts à compléter)' },
+    { id: 'mc-7', method: 'Budget sobre (appui groupe Yudo / interne)', used: 'Oui', proof: 'Allocation ressources sans budget dédié' },
+    { id: 'mc-8', method: 'Gantt K2025 (Mai → Oct. 2025) & R-Project 13 sem.', used: 'Oui', proof: 'Rétroplanning salon + affaire type 310730' },
+    { id: 'mc-9', method: 'Simulation SolidWorks & Voix du client (stand)', used: 'Oui', proof: 'Capture simu Modulflow + retours salon K2025' },
+    { id: 'mc-10', method: '8D (D0 → D8) — capitalisation', used: 'À confirmer', proof: 'Trame complète — D4/D7 à consolider' },
   ],
+  brainstorming: {
+    sessionNote:
+      'Étape 1 (mai 2025) : ouvrir le champ des possibles avec Wenqing (Chine), ZhaoZhao (études Chine), Jin (patron) et l’appui France avant de filtrer via 5 Pourquoi, Pareto et matrice pondérée.',
+    items: [
+      {
+        id: 'bs-1',
+        axis: 'Gamme / Diamètres',
+        idea: 'Restreindre drastiquement les combinaisons Ø buses / distributeurs (cl.1 → ~12 ; cl.2 → 1–2)',
+        origin: 'Alberto / BE Chine',
+        status: 'Retenue',
+        impact: 'Simplifie études, outillages et achats',
+      },
+      {
+        id: 'bs-2',
+        axis: 'Gamme / Diamètres',
+        idea: 'Finaliser la classe 3 pour compléter l’offre petits volumes',
+        origin: 'Équipe produit / Chine',
+        status: 'Retenue',
+        impact: 'Couvre les besoins manquants (Ø à préciser)',
+      },
+      {
+        id: 'bs-3',
+        axis: 'Produit / Architecture',
+        idea: 'Fusionner à 100 % avec les standards épaisseur Yudo (55–65 mm)',
+        origin: 'Demande groupe Yudo',
+        status: 'Écartée',
+        impact: 'Perte d’identité & incompatibilité avec 34–52 mm',
+      },
+      {
+        id: 'bs-4',
+        axis: 'Produit / Architecture',
+        idea: 'Gamme hybride : garder 34–52 mm, EGS, coupleurs, vérins + basculer pièces non critiques chez Yudo',
+        origin: 'Brainstorming FR–CN',
+        status: 'Retenue',
+        impact: 'Préserve leakproof & baisse coûts unitaires',
+      },
+      {
+        id: 'bs-5',
+        axis: 'Produit / Architecture',
+        idea: 'Développer Modulflow sans plaque (réutilisation système existant Italie)',
+        origin: 'Alberto',
+        status: 'En parallèle',
+        impact: 'Différenciation forte à coût prototype limité',
+      },
+      {
+        id: 'bs-6',
+        axis: 'Produit / Architecture',
+        idea: 'Passer les joints de vérin de 200 °C à 240 °C (+2 € sur 56 €)',
+        origin: 'Revue technique FR',
+        status: 'Retenue',
+        impact: 'Fiabilité thermique accrue à faible surcoût',
+      },
+      {
+        id: 'bs-7',
+        axis: 'Logistique / Délai',
+        idea: 'Envoyer directement Chine → Portugal sans transit par Méry',
+        origin: 'Alberto',
+        status: 'Retenue',
+        impact: 'Même coût, −2 à 3 jours gagnés sur délai critique',
+      },
+      {
+        id: 'bs-8',
+        axis: 'Budget / Salon K2025',
+        idea: 'S’appuyer sur Yudo Suzhou (pièces démo) & marketing Corée + ressources internes BE/monteur',
+        origin: 'Pilotage K2025',
+        status: 'Retenue',
+        impact: 'Coût trésorerie externe minimal (pas de budget dédié)',
+      },
+      {
+        id: 'bs-9',
+        axis: 'Gamme / Diamètres',
+        idea: 'À compléter — autre piste évoquée lors des séances (ex. boîtiers, outillages, sous-traitance)',
+        origin: 'À compléter',
+        status: 'À compléter',
+        impact: 'À quantifier',
+      },
+    ],
+  },
+  qqoqccp: {
+    objective: 'Organiser concrètement la préparation K2025 (fab. pièces, marketing/brochures, goodies/stand) en mode sobre et multi-sites.',
+    rows: [
+      {
+        id: 'q-quoi',
+        letter: 'Q',
+        label: 'Quoi (livrables)',
+        partsAndBuild: 'Pièces de démo hybrides (EasyOflow, EasyMflow, EasyCflow) + systèmes montés & ajustés + Modulflow sans plaque.',
+        marketingAndDocs: 'Brochures gammes, présentations salon, fiches techniques, impressions.',
+        goodiesAndStand: 'Goodies visiteurs, habillage stand, supports de formation commerciaux (sem. 2).',
+      },
+      {
+        id: 'q-qui',
+        letter: 'Q',
+        label: 'Qui (responsables)',
+        partsAndBuild: 'Alberto (pilote), Wenqing & ZhaoZhao (BE Chine), chef usine Yudo Suzhou, référent monteur FR.',
+        marketingAndDocs: 'Alberto, ingé rhéologue (contenus), 1 pers. BE (impressions / tâches simples), contact marketing Corée.',
+        goodiesAndStand: 'Alberto + contact marketing Corée / groupe Yudo (à préciser qui commande/valide).',
+      },
+      {
+        id: 'q-ou',
+        letter: 'O',
+        label: 'Où (sites)',
+        partsAndBuild: 'Usinage : Yudo Suzhou (CN) · Montage/ajustements démo : France · Client final : PT (80 %) / IT (10 %).',
+        marketingAndDocs: 'Conception à distance FR–KR · Impressions en interne BE (FR) · Diffusion stand Düsseldorf (DE).',
+        goodiesAndStand: 'Approvisionnement groupe / local (à compléter) · Salon K2025 Düsseldorf (Hall/stand à compléter).',
+      },
+      {
+        id: 'q-quand',
+        letter: 'Q',
+        label: 'Quand (échéances)',
+        partsAndBuild: 'Mai : arbitrage · Été : fab. Suzhou · Sept. : réception & montage FR · Début oct. : prêt salon (dates exactes à compléter).',
+        marketingAndDocs: 'Août–sept. : rédaction & maquettes · Fin sept. : validation Jin & impressions (dates à compléter).',
+        goodiesAndStand: 'Commande goodies : à compléter · Montage stand : début oct. · Sem. 1 stand / sem. 2 formation.',
+      },
+      {
+        id: 'q-comment',
+        letter: 'C',
+        label: 'Comment (moyens)',
+        partsAndBuild: 'Plans partagés FR–CN, arbitrage composant par composant, simu SolidWorks préalable, envoi direct PT pour séries.',
+        marketingAndDocs: 'Templates groupe Yudo Corée, impressions BE interne, réunions de suivi FR–CN–KR.',
+        goodiesAndStand: 'Réutilisation supports groupe existants + briefing commerciaux sur place (détails à compléter).',
+      },
+      {
+        id: 'q-combien',
+        letter: 'C',
+        label: 'Combien (budget / qté)',
+        partsAndBuild: 'Nb systèmes démo : à compléter · Coût pièces pris en charge par groupe Yudo (à chiffrer).',
+        marketingAndDocs: 'Nb brochures / tirages : à compléter · Coût externe visé ≈ 0 € (moyens internes + Corée).',
+        goodiesAndStand: 'Qté goodies & coût unitaire : à compléter · Budget global salon : à compléter.',
+      },
+      {
+        id: 'q-pourquoi',
+        letter: 'P',
+        label: 'Pourquoi (objectif)',
+        partsAndBuild: 'Prouver la nouvelle gamme hybride (< 1 800 €/pt cible) et garder l’identité compacte Runipsys (34–52 mm).',
+        marketingAndDocs: 'Rendre l’offre lisible rapidement par les moulistes et aligner les commerciaux Europe.',
+        goodiesAndStand: 'Créer du contact commercial qualifié sur un marché auto européen en forte baisse.',
+      },
+    ],
+  },
+  budget: {
+    principle:
+      'Principe « Zéro / Sobriété maximale » : pas de budget projet dédié. S’appuyer au maximum sur le groupe Yudo (Suzhou, Corée, Italie) et les ressources internes France.',
+    rows: [
+      { id: 'b-1', item: 'Usinage & pièces de démonstration K2025', owner: 'Groupe Yudo', amountEur: 'À chiffrer (refact. groupe ?)', note: 'Fabriqué par l’usine Yudo Suzhou', isPending: true },
+      { id: 'b-2', item: 'Système Modulflow sans plaque (prototype)', owner: 'Groupe Yudo', amountEur: '≈ 0 € proto neuf', note: 'Réutilisation d’un système existant en Italie + simu SolidWorks' },
+      { id: 'b-3', item: 'Montage, ajustements & contrôle maquettes', owner: 'Interne FR', amountEur: 'Interne (heures)', note: 'Alberto + référent monteur France' },
+      { id: 'b-4', item: 'Joints de vérin 240 °C (fiabilisation)', owner: 'Interne FR', amountEur: '+2 € / joint (sur 56 €)', note: 'Amélioration tenue thermique 200 → 240 °C' },
+      { id: 'b-5', item: 'Conception brochures & présentations salon', owner: 'Groupe Yudo', amountEur: 'Interne / Corée', note: 'Contact marketing Corée + ingé rhéologue FR' },
+      { id: 'b-6', item: 'Impressions & tâches simples BE', owner: 'Interne FR', amountEur: 'À chiffrer (consommables)', note: '1 personne du BE mobilisée en interne', isPending: true },
+      { id: 'b-7', item: 'Goodies & habillage stand K2025', owner: 'À confirmer', amountEur: 'À compléter', note: 'Arbitrage : stock groupe Yudo vs achat limité', isPending: true },
+      { id: 'b-8', item: 'Stand K2025, déplacements & logistique salon', owner: 'Groupe Yudo', amountEur: 'À compléter', note: 'Semaine 1 stand + semaine 2 formation commerciaux', isPending: true },
+      { id: 'b-9', item: 'Flux séries Chine → Portugal (direct)', owner: 'Groupe Yudo', amountEur: 'Neutre (même coût)', note: 'Suppression transit Méry, −2 à 3 jours gagnés' },
+    ],
+    todoNote: 'À COMPLÉTER — confirmer les coûts réels engagés (goodies, impressions, fret salon, déplacements) et la répartition exacte Runipsys Europe vs Groupe Yudo.',
+  },
+  fiveWhys: {
+    chains: [
+      {
+        id: 'fw-cost',
+        title: 'Chaîne A · Prix du point trop élevé (2 200 € → cible < 1 800 €)',
+        symptom: 'Le prix du point d’injection (2 200 €) est trop élevé face à l’attente marché (< 1 800 €, idéal 1 500 €).',
+        whys: [
+          'Pourquoi ? Parce que le coût achat + transport d’un système 6 pts atteint 8 000 € (Modulflow) / 7 000 € (Optimax), soit 25–29 % de transport.',
+          'Pourquoi ? Parce qu’on achète hors fabrication interne à Yudo (6 000 / 5 000 €) avec un double transit CN → Méry (1 500 €) → PT/IT (500 €).',
+          'Pourquoi ? Parce que les distributeurs compacts Runipsys (34–52 mm) et nos nombreux Ø empêchent la standardisation directe avec Yudo (55–65 mm).',
+          'Pourquoi ? Parce que l’éventail historique des diamètres n’a pas été rationalisé (cl.1 : 12–24 / 12–22 ; cl.2 : 6–16 / 6–12).',
+          'Pourquoi ? Parce qu’il manquait une analyse de Pareto structurée (volumes 2–3 ans) et un référentiel partagé coût/standardisation FR–CN.',
+        ],
+        rootCause: 'Diversité excessive des diamètres + incompatibilité 34–52 vs 55–65 mm + coût logistique en double transit (25–29 %).',
+        countermeasure: 'Gamme hybride + restriction Ø (Pareto à chiffrer) + bascule pièces non critiques vers Yudo + maintien EGS/34–52 mm.',
+      },
+      {
+        id: 'fw-delay',
+        title: 'Chaîne B · Risque de délai critique (≈ 13 sem.) & échéance K2025 (5 mois)',
+        symptom: 'Le délai de livraison (≈ 13 sem.) pénalise le business et laisse une marge très serrée pour préparer K2025 en 5 mois.',
+        whys: [
+          'Pourquoi ? Parce que le chemin critique cumule études (2–3,5 sem.), lancement/appro (1–1,5 sem.), usinage CN (4 sem.), montage (2 sem.) et transports.',
+          'Pourquoi ? Parce que les systèmes destinés au Portugal (80 %) et à l’Italie (10 %) transitaient encore inutilement par Méry.',
+          'Pourquoi ? Parce que l’organisation multi-sites (FR / CN / KR / PT / IT) n’avait ni point d’entrée technique unique ni rétroplanning commun dès T0.',
+          'Pourquoi ? Parce que le transfert production vers Suzhou a désynchronisé le BE France, le marketing Corée et l’atelier.',
+          'Pourquoi ? À compléter — vérifier si d’autres causes bloquantes (outillages, douanes, disponibilité mouliste sans plaque) ont pesé.',
+        ],
+        rootCause: 'Transit intermédiaire inutile à Méry + absence de pilotage unifié FR–CN–KR dès T0.',
+        countermeasure: 'Envoi direct Chine → PT (−2 à 3 j à coût neutre) + pilotage centralisé + QQOQCCP + Gantt dédié Mai → Oct. 2025.',
+      },
+    ],
+  },
+  k2025Gantt: {
+    title: 'Gantt Projet Salon K2025 (Mai → Octobre 2025 — 5 mois)',
+    note: 'Distinct du planning de production type 13 sem. (R-Project 310730) : ce Gantt pilote toutes les activités pour être prêt à l’ouverture du salon en octobre 2025.',
+    tasks: [
+      { id: 'k-1', stream: 'Technique', label: 'Brainstorming, 5 Pourquoi & audit Ø / coûts', owner: 'Alberto, Wenqing, ZhaoZhao', startMonth: 0, durationMonths: 0.9, milestoneLabel: 'À préciser' },
+      { id: 'k-2', stream: 'Technique', label: 'Arbitrage hybride (EGS/34–52 mm) & validation Jin', owner: 'Alberto → Jin', startMonth: 0.7, durationMonths: 0.6, milestoneLabel: 'Jal. Jin', isPending: true },
+      { id: 'k-3', stream: 'Technique', label: 'Études finales & Modulflow sans plaque (simu SW)', owner: 'Alberto, ZhaoZhao', startMonth: 1.0, durationMonths: 1.5 },
+      { id: 'k-4', stream: 'Fab. & Flux', label: 'Lancement & fab. pièces démo (Yudo Suzhou)', owner: 'Chef usine Suzhou', startMonth: 1.6, durationMonths: 1.8 },
+      { id: 'k-5', stream: 'Fab. & Flux', label: 'Mise en place envoi direct Chine → Portugal', owner: 'Alberto, logistique', startMonth: 1.8, durationMonths: 1.4, milestoneLabel: '−2–3 j', isPending: true },
+      { id: 'k-6', stream: 'Fab. & Flux', label: 'Réception, montage & ajustements systèmes salon', owner: 'Alberto, réf. monteur FR', startMonth: 3.4, durationMonths: 1.1 },
+      { id: 'k-7', stream: 'Marketing', label: 'Brochures, fiches techniques & présentations', owner: 'Marketing Corée, rhéologue', startMonth: 2.3, durationMonths: 1.9 },
+      { id: 'k-8', stream: 'Marketing', label: 'Impressions & tâches simples BE interne', owner: '1 pers. BE (FR)', startMonth: 4.0, durationMonths: 0.8, isPending: true },
+      { id: 'k-9', stream: 'Marketing', label: 'Goodies & préparation supports stand', owner: 'À confirmer (groupe)', startMonth: 3.2, durationMonths: 1.5, isPending: true },
+      { id: 'k-10', stream: 'Salon K2025', label: 'Salon K2025 Düsseldorf (S1 stand · S2 formation)', owner: 'Alberto + commerciaux', startMonth: 4.9, durationMonths: 0.7, milestoneLabel: 'Oct. 2025' },
+    ],
+    todoNote: 'À COMPLÉTER — remplacer les barres prévisionnelles par les dates exactes (jalon validation Jin, expédition Suzhou, réception brochures/goodies, dates exactes du salon K).',
+  },
   sixCriteria: {
-    problematique: 'Yudo veut fusionner l’offre Runipsys avec ses standards. Cible : < 1 800 €/pt (vs 2 200 €), en 5 mois, entre 4 cultures et sans service marketing.',
-    responsabilite: 'Point d’entrée technique unique en France ; arbitrage composant par composant ; pilotage du stand K2025 et direction technique Modulflow sans plaque.',
-    demarche: 'Rétroplanning, analyse de la valeur, restriction des diamètres (Pareto à chiffrer), envoi direct PT, simulation avant prototype.',
+    problematique: 'Yudo veut fusionner l’offre Runipsys avec ses standards. Cible : < 1 800 €/pt (vs 2 200 €), en 5 mois, sans budget dédié, entre 4 cultures et sans service marketing.',
+    responsabilite: 'Point d’entrée technique unique en France ; arbitrage composant par composant ; organisation QQOQCCP/Gantt du stand K2025 et direction technique Modulflow sans plaque.',
+    demarche: 'Enchaînement cohérent : Brainstorming → 5 Pourquoi / 5M → Pareto (à chiffrer) → Matrice pondérée → QQOQCCP & Budget sobre → Gantt K2025 (Mai→Oct.) → 8D.',
     competences: 'Concevoir (A), Planifier (B), Décider (C), Conduire le changement (D), Mener un projet (X), Dimension internationale (T).',
     resultats: '3 gammes exposées à l’heure ; pièces Chine 100 % conformes ; joints 200 → 240 °C (+2 €/56 €) ; envoi direct PT (−2 à 3 j).',
     recul: 'Cahier des charges partagé FR–CN–KR dès T0 ; revue SAV dès l’amont ; série stoppée par le redressement judiciaire fin 2025.',
@@ -654,6 +931,30 @@ export function loadMission1State(): Mission1K2025State {
       pareto: { ...DEFAULT_MISSION1_K2025_STATE.pareto, ...(parsed.pareto ?? {}) },
       ishikawa: { ...DEFAULT_MISSION1_K2025_STATE.ishikawa, ...(parsed.ishikawa ?? {}) },
       eightD: { ...DEFAULT_MISSION1_K2025_STATE.eightD, ...(parsed.eightD ?? {}) },
+      methodsChecklist:
+        parsed.methodsChecklist && parsed.methodsChecklist.length >= 9
+          ? parsed.methodsChecklist
+          : DEFAULT_MISSION1_K2025_STATE.methodsChecklist,
+      brainstorming: {
+        ...DEFAULT_MISSION1_K2025_STATE.brainstorming,
+        ...(parsed.brainstorming ?? {}),
+      },
+      qqoqccp: {
+        ...DEFAULT_MISSION1_K2025_STATE.qqoqccp,
+        ...(parsed.qqoqccp ?? {}),
+      },
+      budget: {
+        ...DEFAULT_MISSION1_K2025_STATE.budget,
+        ...(parsed.budget ?? {}),
+      },
+      fiveWhys: {
+        ...DEFAULT_MISSION1_K2025_STATE.fiveWhys,
+        ...(parsed.fiveWhys ?? {}),
+      },
+      k2025Gantt: {
+        ...DEFAULT_MISSION1_K2025_STATE.k2025Gantt,
+        ...(parsed.k2025Gantt ?? {}),
+      },
       sixCriteria: { ...DEFAULT_MISSION1_K2025_STATE.sixCriteria, ...(parsed.sixCriteria ?? {}) },
     };
   } catch {
