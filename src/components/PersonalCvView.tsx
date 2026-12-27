@@ -214,7 +214,7 @@ export function PersonalCvView({
     reader.readAsDataURL(file);
   };
 
-  const portraitSrc = prefs.customPortraitDataUrl || assetUrl('/assets/hotrunner/cv_alberto_portrait.jpg');
+  const portraitSrc = prefs.customPortraitDataUrl || assetUrl('/assets/hotrunner/cv_alberto_portrait.jpg?v=2');
 
   const blockStats = useMemo(() => {
     return UTT_BLOCKS.map((b) => {
@@ -249,7 +249,7 @@ export function PersonalCvView({
                   alt="Portrait Alberto Ottaviani"
                   referrerPolicy="no-referrer"
                   onError={() => setPortraitError(true)}
-                  className="w-full h-full object-cover scale-110"
+                  className="w-full h-full object-cover object-center scale-[1.21] -translate-x-[3%] translate-y-[3.5%]"
                 />
               ) : (
                 <span className="text-2xl font-extrabold text-[#0B192C]">AO</span>

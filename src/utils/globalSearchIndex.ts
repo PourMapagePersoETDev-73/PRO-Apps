@@ -27,7 +27,7 @@ export interface DeepSearchTarget {
     | 'trials'
     | 'analysis';
   opsTab?: 'board' | 'flux_ppt' | 'milestones' | 'twin' | 'logistics' | 'kpis';
-  companyTab?: 'energy' | 'group' | 'machines' | 'g4';
+  companyTab?: 'energy' | 'group' | 'machines' | 'g4' | 'trajectory';
   cvTab?: 'cv' | 'situations' | 'enterprise';
   situationId?: string;
   jobTab?: 'ranking' | 'excel' | 'submit' | 'planning';
@@ -491,6 +491,12 @@ function buildDeepSearchEntries(): DeepSearchEntry[] {
       title: 'Innovations G4+ & Fiabilité SAV',
       subtitle: 'Étanchéité PTFE 08 (> 1M cycles), douille Ø46, axes céramique, Flow Driver',
       keywords: 'innovations g4 ptfe 08 etancheite 1 million cycles douille 46 axes ceramique flow driver flow control',
+    },
+    {
+      tab: 'trajectory',
+      title: 'Trajectoire Runipsys 2020–2025 · Bateau & Voiture vers le Mur',
+      subtitle: 'Animation effort d’évitement (0°→180°), force CA, mur conjoncture/social & PDF source',
+      keywords: 'trajectoire mur gouffre bateau voiture yudo rachat 2020 2021 2022 2023 2024 2025 conjoncture social licenciements ca resultat net braquage 180',
     },
   ];
 

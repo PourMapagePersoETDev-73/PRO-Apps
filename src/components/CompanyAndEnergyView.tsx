@@ -9,6 +9,7 @@ import {
   Globe,
   Layers,
   ShieldCheck,
+  TrendingDown,
   Wrench,
   Zap,
 } from 'lucide-react';
@@ -19,8 +20,9 @@ import {
 } from '../data/cvProfileData';
 import { assetUrl } from '../utils/assetUrl';
 import { HotRunnerLogo } from './HotRunnerLogo';
+import { RunipsysTrajectoryView } from './RunipsysTrajectoryView';
 
-export type CompanyTabId = 'energy' | 'group' | 'machines' | 'g4';
+export type CompanyTabId = 'energy' | 'group' | 'machines' | 'g4' | 'trajectory';
 
 interface CompanyAndEnergyViewProps {
   initialTab?: CompanyTabId;
@@ -264,6 +266,7 @@ export function CompanyAndEnergyView({
               { id: 'group', label: 'Groupe & Monde', icon: Globe },
               { id: 'machines', label: 'Machines & Atelier', icon: Factory },
               { id: 'g4', label: 'Innovations G4+ & SAV', icon: Award },
+              { id: 'trajectory', label: 'Trajectoire & Mur', icon: TrendingDown },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -962,6 +965,9 @@ export function CompanyAndEnergyView({
           </div>
         </div>
       )}
+
+      {/* TAB 5: TRAJECTOIRE RUNIPSYS (BATEAU & VOITURE VERS LE MUR) */}
+      {activeTab === 'trajectory' && <RunipsysTrajectoryView />}
     </div>
   );
 }
