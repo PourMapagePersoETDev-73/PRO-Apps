@@ -116,7 +116,7 @@ const ROUTE_EXTRA_KEYWORDS: Partial<Record<BuiltinRouteId, string>> = {
     'stock securite client reservoir tampon surproduction cadence presse s20 s29 rupture',
   planner: 'planificateur etudes gantt jalons moulistes kanban charge be',
   'company-finance':
-    'gestion entreprise rentabilite p&l ebitda salaires batiment opex seuil point mort marge prix de revient usine taux horaire dirigeant cadre technicien operateur csv',
+    'gestion entreprise rentabilite p&l ebitda salaires batiment opex seuil point mort marge prix de revient usine taux horaire dirigeant cadre technicien operateur csv points mois flotte voitures lld scenarios',
   'industry-40':
     'industrie 4.0 iiot capteurs cnc trs oee opc ua mqtt modbus mtconnect alertes broche vibration super ntj wt 150 ntj 100 wia schaublin eumach',
   company:
