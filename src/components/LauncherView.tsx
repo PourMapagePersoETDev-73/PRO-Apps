@@ -108,20 +108,20 @@ export function LauncherView({
     return globalSearchResult.matchedDeepEntries;
   }, [globalSearchResult.matchedDeepEntries, isSearching]);
 
-  // 4 recently used apps
+  // 4 recently used apps (excluding pinned favorites)
   const recentlyUsedApps = useMemo(() => {
     const byId = new Map(apps.map((a) => [a.id, a]));
     const picked: LauncherAppItem[] = [];
     for (const id of recentUsedAppIds) {
       const app = byId.get(id);
-      if (app && !picked.some((p) => p.id === app.id)) {
+      if (app && !app.pinned && !picked.some((p) => p.id === app.id)) {
         picked.push(app);
       }
       if (picked.length === 4) break;
     }
     if (picked.length < 4) {
       for (const app of apps) {
-        if (!picked.some((p) => p.id === app.id)) {
+        if (!app.pinned && !picked.some((p) => p.id === app.id)) {
           picked.push(app);
         }
         if (picked.length === 4) break;

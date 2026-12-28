@@ -495,7 +495,7 @@ export const ENGINEERING_SITUATIONS: EngineeringSituation[] = [
     problemAndApproach: [
       'En mai 2025, la maison-mère Yudo veut fusionner notre offre avec ses composants standards pour passer sous 1 800 €/pt (vs 2 200 € en 2024 ; idéal 1 500 €) et exposer au salon K de Düsseldorf en octobre.',
       'Diagnostic coûts & flux : achat Yudo 6 000 € (Modulflow 6 pts) / 5 000 € (Optimax 6 pts) + 1 500 € CN→Méry + 500 € Méry→PT (80 %) / IT (10 %), soit 25–29 % de transport sur un délai type ≈ 13 sem. (étude 2 sem., lancement/appro 1,5 sem.).',
-      'Point d’entrée technique unique en France : compilation et arbitrage avec Wenqing (chef Chine), ZhaoZhao (chef études), usine Yudo Suzhou, marketing Corée, appui France (rhéologue, 1 pers. BE, référent monteur) et validation patron (Jin).',
+      'Point d’entrée technique unique en France : compilation et arbitrage avec Wenqing (chef Chine), ZhaoZhao (chef études Wuhan), Sean (chef d’usine Yudo Suzhou), marketing Corée, appui France (rhéologue, 1 pers. BE, référent monteur) et validation Jin (patron) // Paul (CEO Groupe Yudo).',
     ],
     decisionsAndResults: [
       'Restriction des Ø d’écoulement (cl.1 : buses 12–24 / dist. 12–22 → ~12 poss. ; cl.2 : 6–16 / 6–12 → 1 ou 2 poss. à confirmer) et finalisation classe 3, tout en gardant nos distributeurs 34–52 mm (vs 55–65 mm concurrents), EGS français (leakproof), coupleurs et vérins.',

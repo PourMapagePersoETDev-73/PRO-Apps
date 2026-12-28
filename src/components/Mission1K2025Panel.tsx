@@ -42,6 +42,8 @@ import {
   K2025GanttBoard,
   QqoqccpBoard,
 } from './Mission1MethodsSection';
+import { Mission1OverviewBody } from './Mission1OverviewSlide';
+import { Mission1AnalyserBody } from './Mission1AnalyserSlide';
 
 type PanelTab = 'summary' | 'deck' | 'onepage';
 
@@ -1186,120 +1188,18 @@ export function Mission1K2025Panel() {
                 'MISSION',
                 'Contexte, objectif chiffré, délai, contraintes, rôle & gouvernance',
                 1,
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-[#0F5C6E] text-white">
-                            <th className="py-2 px-3 text-left w-32">Rubrique</th>
-                            <th className="py-2 px-3 text-left">Synthèse</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {state.mission.rows.map((row) => (
-                            <tr key={row.id}>
-                              <td className="py-1.5 px-3 font-bold text-[#0B192C] bg-slate-50/70">
-                                {row.label}
-                              </td>
-                              <td className="py-1.5 px-3 text-slate-800">{row.value}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="lg:col-span-4 space-y-2 text-center">
-                      <div className="rounded-lg bg-[#0B192C] text-white px-3 py-2">
-                        <p className="text-[11px] font-extrabold">{state.mission.org.boss}</p>
-                        <p className="text-[10px] text-slate-300">{state.mission.org.bossSub}</p>
-                      </div>
-                      <p className="text-[10px] text-slate-600 font-semibold">▲ choix · ▼ coordination</p>
-                      <div className="rounded-lg bg-[#D95D1E] text-white px-3 py-2">
-                        <p className="text-[11px] font-extrabold">{state.mission.org.lead}</p>
-                        <p className="text-[10px] text-amber-100">{state.mission.org.leadSub}</p>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5 text-[10px] text-slate-700">
-                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.china}</div>
-                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.france}</div>
-                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.factory}</div>
-                        <div className="bg-white rounded border border-slate-200 p-1.5">{state.mission.org.korea}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
-                    <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-slate-800">
-                      <span className="font-extrabold text-[#0F5C6E]">Budget sobre : </span>
-                      {state.budget.principle}
-                    </div>
-                    <div className="rounded-lg bg-[#FFF4E8] border border-dashed border-[#D95D1E] px-3 py-2 text-[#9A3412] font-semibold">
-                      {state.mission.todoBudgetVolume}
-                    </div>
-                  </div>
-                </div>,
+                <Mission1OverviewBody state={state} setState={setState} editMode={editMode} />,
                 8
               )}
 
             {deckVersion === 'light' && slideIndex === 2 &&
               slideChrome(
                 `LIGHT · ${state.meta.missionEyebrow}`,
-                state.meta.missionTitle,
+                'Analyser : perte de volume (100 vs 200 pts/m), Pareto des coûts & causes racines',
                 'ANALYSER',
-                'Existant technique, structure de coût, délai & causes racines (5 Pourquoi)',
+                'Constat chiffré, Pareto réel Modulflow 6 pts (8 350 €), Ishikawa 5M & 5 Pourquoi',
                 2,
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-7 space-y-3">
-                      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                        <table className="w-full text-[11px]">
-                          <thead>
-                            <tr className="bg-[#0F5C6E] text-white">
-                              <th className="py-1.5 px-2.5 text-left">Classe</th>
-                              <th className="py-1.5 px-2.5 text-left">Buses (avant)</th>
-                              <th className="py-1.5 px-2.5 text-left">Dist. (avant)</th>
-                              <th className="py-1.5 px-2.5 text-left">Cible</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-200">
-                            {state.analyser.diameterClasses.map((row) => (
-                              <tr key={row.id}>
-                                <td className="py-1.5 px-2.5 font-bold text-[#0B192C]">{row.classe}</td>
-                                <td className="py-1.5 px-2.5 text-slate-700">{row.busesBefore}</td>
-                                <td className="py-1.5 px-2.5 text-slate-700">{row.manifoldsBefore}</td>
-                                <td className={`py-1.5 px-2.5 font-semibold ${row.isPending ? 'text-[#D95D1E]' : 'text-slate-900'}`}>
-                                  {row.target}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                          Épaisseur dist. : <strong className="text-[#0F5C6E]">Runipsys {state.analyser.runipsysThickness}</strong> vs{' '}
-                          <strong>Concurrents {state.analyser.competitorsThickness}</strong>
-                        </span>
-                        <span className="text-slate-600">{state.analyser.thicknessConsequence}</span>
-                      </div>
-                    </div>
-                    <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-2.5">
-                      <p className="text-[11px] font-extrabold text-[#0B192C] text-center mb-1">
-                        Coût 6 pts (€) · Transport {margins.modulflowTransportPct}–{margins.optimaxTransportPct} %
-                      </p>
-                      <CostStackedBarSvg costs={state.costs} />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
-                    {state.fiveWhys.chains.slice(0, 3).map((ch) => (
-                      <div key={ch.id} className="rounded-lg bg-white border border-slate-200 p-2.5">
-                        <p className="font-extrabold text-[#0F5C6E]">{ch.title}</p>
-                        <p className="text-slate-600 mt-0.5 line-clamp-2">
-                          <span className="font-bold text-slate-800">Cause racine : </span>
-                          {ch.rootCause}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>,
+                <Mission1AnalyserBody />,
                 8
               )}
 
@@ -1657,106 +1557,9 @@ export function Mission1K2025Panel() {
                 state.meta.missionEyebrow,
                 state.meta.missionTitle,
                 'MISSION',
-                'Contexte, demande, objectif chiffré, délai, contraintes, mon rôle',
+                'Contexte, objectif chiffré, délai, contraintes, rôle & gouvernance',
                 3,
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <div className="lg:col-span-7 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                      <table className="w-full text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-[#0F5C6E] text-white">
-                            <th className="py-2 px-3 text-left w-32">Rubrique</th>
-                            <th className="py-2 px-3 text-left">Contenu</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {state.mission.rows.map((r, idx) => (
-                            <tr key={r.id}>
-                              <td className="py-2 px-3 font-bold text-[#0B192C] align-top">{r.label}</td>
-                              <td className="py-2 px-3 text-slate-700">
-                                {editMode ? (
-                                  <textarea
-                                    rows={2}
-                                    value={r.value}
-                                    onChange={(e) => {
-                                      const rows = [...state.mission.rows];
-                                      rows[idx] = { ...r, value: e.target.value };
-                                      setState((prev) => ({ ...prev, mission: { ...prev.mission, rows } }));
-                                    }}
-                                    className="w-full text-xs border border-amber-400 rounded p-1.5 bg-amber-50/40"
-                                  />
-                                ) : (
-                                  r.value
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="lg:col-span-5 space-y-2.5">
-                      <div className="rounded-lg bg-[#0B192C] text-white p-3 text-center text-xs font-bold">
-                        {state.mission.org.boss} · <span className="font-normal text-sky-300">{state.mission.org.bossSub}</span>
-                      </div>
-                      <p className="text-center text-[10px] text-slate-600 font-semibold">
-                        ▲ présentation des choix &nbsp;&nbsp; ▼ coordination
-                      </p>
-                      <div className="rounded-lg bg-[#D95D1E] text-white p-3 text-center text-xs font-bold">
-                        {state.mission.org.lead} · <span className="font-normal text-orange-100">{state.mission.org.leadSub}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-center">{state.mission.org.china}</div>
-                        <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-center">{state.mission.org.france}</div>
-                        <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-center">{state.mission.org.factory}</div>
-                        <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-center">{state.mission.org.korea}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Orange À COMPLÉTER editable box */}
-                  <div className="rounded-lg border-2 border-dashed border-amber-500 bg-[#FFF4E8] p-3 text-xs text-amber-900 space-y-2">
-                    <p className="font-bold">{state.mission.todoBudgetVolume}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Budget projet (€) — à compléter"
-                        value={state.mission.budgetEur}
-                        onChange={(e) =>
-                          setState((prev) => ({
-                            ...prev,
-                            mission: { ...prev.mission, budgetEur: e.target.value },
-                          }))
-                        }
-                        className="px-2.5 py-1.5 rounded bg-white border border-amber-400 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Volume systèmes / an"
-                        value={state.mission.annualSystems}
-                        onChange={(e) =>
-                          setState((prev) => ({
-                            ...prev,
-                            mission: { ...prev.mission, annualSystems: e.target.value },
-                          }))
-                        }
-                        className="px-2.5 py-1.5 rounded bg-white border border-amber-400 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Volume points / an"
-                        value={state.mission.annualPoints}
-                        onChange={(e) =>
-                          setState((prev) => ({
-                            ...prev,
-                            mission: { ...prev.mission, annualPoints: e.target.value },
-                          }))
-                        }
-                        className="px-2.5 py-1.5 rounded bg-white border border-amber-400 text-xs text-slate-900"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <Mission1OverviewBody state={state} setState={setState} editMode={editMode} />
               )}
 
             {slideIndex === 4 &&

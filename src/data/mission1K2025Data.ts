@@ -156,6 +156,7 @@ export interface Mission1K2025State {
     footer: string;
   };
   mission: {
+    schemaVersion?: number;
     rows: MissionRowPair[];
     org: {
       boss: string;
@@ -167,6 +168,15 @@ export interface Mission1K2025State {
       factory: string;
       korea: string;
     };
+    compactGantt: Array<{
+      id: string;
+      label: string;
+      owner: string;
+      tone: 'navy' | 'teal' | 'orange';
+      startMonth: number;
+      durationMonths: number;
+      barLabel?: string;
+    }>;
     todoBudgetVolume: string;
     annualSystems: string;
     annualPoints: string;
@@ -324,49 +334,132 @@ export const DEFAULT_MISSION1_K2025_STATE: Mission1K2025State = {
     footer: 'Alberto Ottaviani · VAE Ingénieur Génie Industriel 2026-27 · UTT · RNCP37743',
   },
   mission: {
+    schemaVersion: 3,
     rows: [
       {
         id: 'm-contexte',
         label: 'Contexte',
-        value: 'Production transférée chez Yudo (Chine) ; Yudo demande de fusionner notre offre avec ses standards.',
+        value:
+          'Production transférée chez Yudo (Chine) depuis 2024 ; Runipsys reste trop cher, la concurrence baisse les prix. Le marché de la sous-traitance automobile en France et en Europe se porte très mal.',
       },
       {
         id: 'm-demande',
         label: 'Demande',
-        value: 'Concevoir et exposer une nouvelle gamme hybride au salon mondial K2025 (Düsseldorf).',
+        value:
+          'Yudo demande une solution pour baisser les prix de vente de nos systèmes à présenter au salon mondial K2025 (Düsseldorf).',
       },
       {
         id: 'm-objectif',
         label: 'Objectif',
-        value: 'Point d’injection : 2 200 € → < 1 800 € (idéal 1 500 €), soit −18 % à −32 %.',
+        value:
+          'Point d’injection : ≈2 200 € → < 1 800 € (idéal 1 500 €), soit -18 % à -32 %.',
       },
       {
         id: 'm-delai',
         label: 'Délai',
-        value: '5 mois fermes : mai à octobre 2025.',
+        value:
+          '5 mois fermes : mai à octobre 2025 (tout prêt le 8 octobre en Allemagne).',
       },
       {
         id: 'm-contraintes',
         label: 'Contraintes',
-        value: 'Préserver l’identité et la différenciation Runipsys ; composants groupe non compatibles ; délai de livraison critique.',
+        value:
+          'Préserver l’identité et la différenciation Runipsys ; composants groupes non compatibles (épaisseur distributeur) ; délai de livraison critique.',
       },
       {
         id: 'm-role',
         label: 'Mon rôle',
-        value: 'Compiler les données techniques et coûts, arbitrer avec la Chine, présenter les choix au patron et piloter le salon.',
+        value:
+          'Compiler les données techniques, arbitrer avec la Chine, présenter les choix au patron et piloter le salon.',
       },
     ],
     org: {
-      boss: 'Jin · patron',
-      bossSub: 'Décision finale',
+      boss: 'Jin · DG Runipsys Europe · Décision finale',
+      bossSub: 'Paul · CEO Groupe Yudo',
       lead: 'Moi · Alberto',
       leadSub: 'Compilation, arbitrage, pilotage',
-      china: 'Chine : Wenqing (chef Chine) · ZhaoZhao (chef études)',
-      france: 'Appui France : ingé rhéologue · 1 pers. BE (impressions, tâches simples) · référent monteur K2025',
-      factory: 'Chef d’usine Yudo Suzhou (pièces démo & séries)',
-      korea: 'Contact marketing Corée du Sud (brochures, supports)',
+      china: 'Wenqing (chef Chine)\nZhaoZhao (chef études Wuhan)',
+      france: 'ingé rhéologue · 1 pers. BE (impressions, tâches simples) · référent monteur K2025',
+      factory: "Sean (Chef d'usine Yudo Suzhou)",
+      korea: 'Contact marketing (brochures, supports)',
     },
-    todoBudgetVolume: 'À COMPLÉTER — budget projet et volume annuel (systèmes, points).',
+    compactGantt: [
+      {
+        id: 'mg-1',
+        label: 'Brainstorming, 5 Pourquoi & analyses',
+        owner: 'Alberto, Wenqing, ZhaoZhao',
+        tone: 'navy',
+        startMonth: 0,
+        durationMonths: 0.48,
+      },
+      {
+        id: 'mg-2',
+        label: 'Arbitrage, décisions & validations Jin',
+        owner: 'Alberto → Jin',
+        tone: 'navy',
+        startMonth: 0.52,
+        durationMonths: 0.66,
+      },
+      {
+        id: 'mg-3',
+        label: 'Études finales & adaptations',
+        owner: 'Alberto, ZhaoZhao',
+        tone: 'navy',
+        startMonth: 1.0,
+        durationMonths: 1.0,
+      },
+      {
+        id: 'mg-4',
+        label: 'Fabrication systèmes & pièces démo',
+        owner: 'Chef usine Suzhou',
+        tone: 'teal',
+        startMonth: 2.0,
+        durationMonths: 1.44,
+      },
+      {
+        id: 'mg-5',
+        label: 'Expédition Chine-Méry',
+        owner: 'Alberto, logistique',
+        tone: 'teal',
+        startMonth: 3.7,
+        durationMonths: 0.34,
+      },
+      {
+        id: 'mg-6',
+        label: 'Montage, finalisation',
+        owner: 'Alberto, réf. monteur FR',
+        tone: 'teal',
+        startMonth: 4.04,
+        durationMonths: 0.52,
+      },
+      {
+        id: 'mg-7',
+        label: 'Marketing: brochures, fiches techniques & présentations',
+        owner: 'Marketing Corée, rhéologue',
+        tone: 'orange',
+        startMonth: 3.06,
+        durationMonths: 1.88,
+      },
+      {
+        id: 'mg-8',
+        label: 'Expédition Allemagne + installation stand',
+        owner: '1 pers. BE (FR)',
+        tone: 'orange',
+        startMonth: 4.74,
+        durationMonths: 0.44,
+      },
+      {
+        id: 'mg-9',
+        label: 'Salon K2025 Düsseldorf (S1 stand · S2 formation)',
+        owner: 'Jin, Alberto + commerciaux',
+        tone: 'orange',
+        startMonth: 5.2,
+        durationMonths: 0.42,
+        barLabel: '8 au 15',
+      },
+    ],
+    todoBudgetVolume:
+      'Budget sobre (pas de budget dédié) · emplacement salon avec Yudo; goodies fournis par le Groupe // Mobilisation en interne.',
     annualSystems: '',
     annualPoints: '',
     budgetEur: '',
@@ -567,9 +660,9 @@ export const DEFAULT_MISSION1_K2025_STATE: Mission1K2025State = {
     optimaxPurchase: 5000,
     cnToMery: 1500,
     meryToClient: 500,
-    ptSharePct: 80,
-    itSharePct: 10,
-    otherSharePct: 10,
+    ptSharePct: 55,
+    itSharePct: 25,
+    otherSharePct: 20,
     directGainDays: '2 à 3 jours',
     directCostNote: 'Envoi direct Chine → Portugal au même coût que le transit Méry (≈ 500 € économisés sur la re-expédition / neutralisés en fret direct), mais −2 à 3 jours critiques gagnés.',
     price2012: 4000,
@@ -915,11 +1008,18 @@ export function loadMission1State(): Mission1K2025State {
       ...DEFAULT_MISSION1_K2025_STATE,
       ...parsed,
       meta: { ...DEFAULT_MISSION1_K2025_STATE.meta, ...(parsed.meta ?? {}) },
-      mission: {
-        ...DEFAULT_MISSION1_K2025_STATE.mission,
-        ...(parsed.mission ?? {}),
-        org: { ...DEFAULT_MISSION1_K2025_STATE.mission.org, ...(parsed.mission?.org ?? {}) },
-      },
+      mission:
+        parsed.mission?.schemaVersion === 3
+          ? {
+              ...DEFAULT_MISSION1_K2025_STATE.mission,
+              ...parsed.mission,
+              org: { ...DEFAULT_MISSION1_K2025_STATE.mission.org, ...(parsed.mission.org ?? {}) },
+              compactGantt:
+                Array.isArray(parsed.mission.compactGantt) && parsed.mission.compactGantt.length > 0
+                  ? parsed.mission.compactGantt
+                  : DEFAULT_MISSION1_K2025_STATE.mission.compactGantt,
+            }
+          : DEFAULT_MISSION1_K2025_STATE.mission,
       analyser: { ...DEFAULT_MISSION1_K2025_STATE.analyser, ...(parsed.analyser ?? {}) },
       decider: { ...DEFAULT_MISSION1_K2025_STATE.decider, ...(parsed.decider ?? {}) },
       miseEnOeuvre: { ...DEFAULT_MISSION1_K2025_STATE.miseEnOeuvre, ...(parsed.miseEnOeuvre ?? {}) },
