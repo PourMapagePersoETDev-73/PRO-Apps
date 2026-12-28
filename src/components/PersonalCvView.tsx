@@ -405,8 +405,8 @@ export function PersonalCvView({
         )}
 
         {/* Sub-navigation Tabs inside Personal Section */}
-        <div className="bg-[#081322] border-t border-slate-800 px-5 sm:px-7 py-2.5 flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+        <div className="bg-[#081322] border-t border-slate-700/80 px-5 sm:px-7 py-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2 overflow-x-auto" role="tablist" aria-label="Sections du parcours">
             {(
               [
                 { id: 'cv', label: 'CV Interactif & Parcours', icon: Briefcase },
@@ -420,14 +420,16 @@ export function PersonalCvView({
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                      ? 'bg-sky-600 border-sky-400 text-white shadow-sm ring-1 ring-sky-300/40'
+                      : 'bg-slate-800/80 border-slate-600 text-slate-100 hover:bg-slate-700 hover:border-sky-400/80 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-sky-300'}`} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -437,7 +439,7 @@ export function PersonalCvView({
           <button
             type="button"
             onClick={() => onNavigate('my-scope')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-950/50 hover:bg-sky-900/70 hover:border-sky-400 text-xs font-bold text-sky-200 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Compass className="w-3.5 h-3.5" />
             <span>Cartographie interactive de mon périmètre</span>

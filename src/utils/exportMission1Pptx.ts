@@ -2020,20 +2020,20 @@ export async function exportMission1LightDeckPptx(state: Mission1K2025State): Pr
       state.meta.missionTitle,
       'MISSION',
       'Contexte, objectif chiffré, délai, contraintes, rôle & gouvernance',
-      3,
+      1,
       lightFooter,
       false
     );
     buildMissionOverviewContent(pptx, slide, state);
   }
 
-  // SLIDE 2/8 : ANALYSER (Constat 100 vs 200 pts/m + Pareto coûts 8 350 € + Ishikawa 5M + 5 Pourquoi)
+  // SLIDE 2/8 : ANALYSER (Exact editable mirror of Mission1AnalyserSlide.tsx)
   {
     const slide = pptx.addSlide();
     addSlideChrome(
       pptx,
       slide,
-      `${state.meta.missionEyebrow} · VERSION LIGHT`,
+      `LIGHT · ${state.meta.missionEyebrow}`,
       'Analyser : perte de volume (100 vs 200 pts/m), Pareto des coûts & causes racines',
       'ANALYSER',
       'Constat chiffré, Pareto réel Modulflow 6 pts (8 350 €), Ishikawa 5M & 5 Pourquoi',
@@ -2041,89 +2041,398 @@ export async function exportMission1LightDeckPptx(state: Mission1K2025State): Pr
       lightFooter
     );
 
-    // Top 3 diagnostic KPI cards
-    const kpiCards = [
-      { title: '1 · CONSTAT VOLUME (CRISE)', val: '≈ 100 vs 200 pts/m équilibre', sub: '-50 % · PT 55 % · IT 25 % · Autres 20 %', warn: false },
-      { title: '2 · MODULFLOW 6 PTS', val: '13 200 € = 8 350 € + 4 850 €', sub: 'Marge brute 36,7 % · Optimax ≈ -1 000 €', warn: false },
-      { title: '3 · EFFET CISEAU PRIX / MARGE', val: '1 800 €/pt → marge ÷ 2 (2 450 €)', sub: 'À coût constant : ~396 pts/m requis !', warn: true },
-    ];
-    kpiCards.forEach((k, idx) => {
-      const kx = 0.68 + idx * 4.02;
-      slide.addShape(pptx.ShapeType.roundRect, {
-        x: kx, y: 1.76, w: 3.88, h: 0.72, rectRadius: 0.06,
-        fill: { color: k.warn ? COLORS.orangeSoft : COLORS.white },
-        line: { color: k.warn ? COLORS.orange : COLORS.line, width: 0.8 },
-      });
-      slide.addText(k.title, { x: kx + 0.12, y: 1.81, w: 3.64, h: 0.18, fontSize: 7.0, bold: true, color: k.warn ? 'C2410C' : COLORS.teal, fontFace: FONT });
-      slide.addText(k.val, { x: kx + 0.12, y: 1.98, w: 3.64, h: 0.24, fontSize: 10.2, bold: true, color: k.warn ? '9A3412' : COLORS.navy, fontFace: FONT });
-      slide.addText(k.sub, { x: kx + 0.12, y: 2.23, w: 3.64, h: 0.18, fontSize: 7.0, color: k.warn ? '9A3412' : COLORS.slateMuted, fontFace: FONT });
+    // 1. Top 3 KPI cards with semantic colors matching the app
+    const kpiY = 1.78;
+    const kpiH = 0.72;
+    const kpiW = 3.88;
+
+    // Card 1
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.68, y: kpiY, w: kpiW, h: kpiH, rectRadius: 0.06,
+      fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.75 },
+    });
+    slide.addText('1 · CONSTAT VOLUME (CRISE)', {
+      x: 0.82, y: kpiY + 0.06, w: kpiW - 0.28, h: 0.16,
+      fontSize: 6.8, bold: true, color: COLORS.teal, fontFace: FONT,
+    });
+    slide.addText(
+      [
+        { text: '≈ 100 pts/m ', options: { bold: true, color: COLORS.navy, fontSize: 10.6 } },
+        { text: 'vs 200 équilibre', options: { bold: true, color: 'BE123C', fontSize: 10.6 } },
+      ],
+      { x: 0.82, y: kpiY + 0.23, w: kpiW - 0.28, h: 0.24, fontFace: 'Consolas' }
+    );
+    slide.addText('−50 % de volume · PT 55 % · IT 25 % · Autres 20 %', {
+      x: 0.82, y: kpiY + 0.48, w: kpiW - 0.28, h: 0.16,
+      fontSize: 7.0, color: COLORS.slateMuted, fontFace: FONT,
     });
 
-    // Left: Ishikawa 5M boxes + spine
-    slide.addShape(pptx.ShapeType.roundRect, { x: 0.68, y: 2.6, w: 7.15, h: 2.68, rectRadius: 0.08, fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.65 } });
-    slide.addText('Diagramme d’Ishikawa (5M) — Causes racines perte de volume & coût', { x: 0.82, y: 2.66, w: 6.8, h: 0.22, fontSize: 8.6, bold: true, color: COLORS.navy, fontFace: FONT });
-    slide.addShape(pptx.ShapeType.line, { x: 0.85, y: 3.96, w: 5.2, h: 0, line: { color: COLORS.navy, width: 2.2, endArrowType: 'triangle' } });
+    // Card 2
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 4.70, y: kpiY, w: kpiW, h: kpiH, rectRadius: 0.06,
+      fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.75 },
+    });
+    slide.addText('2 · STRUCTURE MODULFLOW 6 PTS', {
+      x: 4.84, y: kpiY + 0.06, w: kpiW - 0.28, h: 0.16,
+      fontSize: 6.8, bold: true, color: COLORS.teal, fontFace: FONT,
+    });
+    slide.addText(
+      [
+        { text: '13 200 € ', options: { bold: true, color: COLORS.navy, fontSize: 10.2 } },
+        { text: '= ', options: { color: COLORS.slateMuted, fontSize: 10.2 } },
+        { text: '8 350 € + ', options: { bold: true, color: COLORS.navy, fontSize: 10.2 } },
+        { text: '4 850 €', options: { bold: true, color: COLORS.green, fontSize: 10.2 } },
+      ],
+      { x: 4.84, y: kpiY + 0.23, w: kpiW - 0.28, h: 0.24, fontFace: 'Consolas' }
+    );
+    slide.addText('Marge brute 36,7 % · Optimax ≈ 1 000 € moins cher', {
+      x: 4.84, y: kpiY + 0.48, w: kpiW - 0.28, h: 0.16,
+      fontSize: 7.0, color: COLORS.slateMuted, fontFace: FONT,
+    });
 
+    // Card 3 (warning)
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 8.72, y: kpiY, w: kpiW, h: kpiH, rectRadius: 0.06,
+      fill: { color: COLORS.orangeSoft }, line: { color: 'E39B73', width: 0.9 },
+    });
+    slide.addText('3 · EFFET CISEAU PRIX / MARGE', {
+      x: 8.86, y: kpiY + 0.06, w: kpiW - 0.28, h: 0.16,
+      fontSize: 6.8, bold: true, color: 'C2410C', fontFace: FONT,
+    });
+    slide.addText('1 800 €/pt → marge ÷ 2 (2 450 €)', {
+      x: 8.86, y: kpiY + 0.23, w: kpiW - 0.28, h: 0.24,
+      fontSize: 9.8, bold: true, color: '9A3412', fontFace: 'Consolas',
+    });
+    slide.addText('Sans baisse coût : ~396 pts/m requis !', {
+      x: 8.86, y: kpiY + 0.48, w: kpiW - 0.28, h: 0.16,
+      fontSize: 7.0, color: '9A3412', fontFace: FONT,
+    });
+
+    // 2A. LEFT: Native Editable Ishikawa 5M matching Mission1AnalyserSlide SVG
+    const ishiX = 0.68;
+    const ishiY = 2.62;
+    const ishiW = 7.08;
+    const ishiH = 2.74;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: ishiX, y: ishiY, w: ishiW, h: ishiH, rectRadius: 0.08,
+      fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.7 },
+    });
+    slide.addText('Diagramme d’Ishikawa (5M) — Causes racines perte de volume & coût', {
+      x: ishiX + 0.14, y: ishiY + 0.07, w: 5.5, h: 0.2,
+      fontSize: 8.4, bold: true, color: COLORS.navy, fontFace: FONT,
+    });
+    slide.addText('Méthode UTT GI', {
+      x: ishiX + 5.7, y: ishiY + 0.07, w: 1.24, h: 0.2,
+      fontSize: 6.8, bold: true, color: COLORS.slateMuted, align: 'right', fontFace: FONT,
+    });
+
+    const spineY = 4.02;
+    // Draw diagonal fishbone ribs FIRST so boxes sit cleanly on top
     const topBranches = [
-      { t: 'MILIEU', c: COLORS.navy, b: '• Délocalisation → Asie\n• Crise auto FR/EU, prix ↓\n• PT 55 % · IT 25 %' },
-      { t: 'MATIÈRE / PRODUIT', c: COLORS.teal, b: '• Achat Yudo 5 200 € (62%)\n• Dist. 34–52 ≠ 55–65 mm\n• Pièces non compatibles' },
-      { t: 'MÉTHODE / FLUX', c: COLORS.orange, b: '• Variantes Ø (BE 1 100 €)\n• Double transit Méry\n• Pas de CDC coût FR–CN' },
+      { t: 'MILIEU (Marché)', c: COLORS.navy, causes: ['Délocalisation moules → Asie', 'Crise auto FR / EU, prix ↓', 'PT 55 % · IT 25 % · Autres 20 %'] },
+      { t: 'MATIÈRE / PRODUIT', c: COLORS.teal, causes: ['Achat Yudo : 5 200 € (62 %)', 'Dist. 34–52 vs Yudo 55–65 mm', 'Composants non compatibles'] },
+      { t: 'MÉTHODE / FLUX', c: COLORS.orange, causes: ['Trop de variantes Ø (BE 1 100 €)', 'Double transit CN→Méry→EU', 'Pas de CDC coût FR–CN à T0'] },
     ];
     topBranches.forEach((br, i) => {
-      const bx = 0.82 + i * 1.72;
-      slide.addShape(pptx.ShapeType.roundRect, { x: bx, y: 2.94, w: 1.62, h: 0.84, rectRadius: 0.05, fill: { color: 'F8FAFC' }, line: { color: br.c, width: 1 } });
-      slide.addText(`${br.t}\n`, { x: bx + 0.06, y: 2.98, w: 1.5, h: 0.2, fontSize: 6.8, bold: true, color: br.c, fontFace: FONT });
-      slide.addText(br.b, { x: bx + 0.06, y: 3.18, w: 1.5, h: 0.56, fontSize: 6.6, color: COLORS.slate, fontFace: FONT });
+      const bx = ishiX + 0.14 + i * 1.69;
+      const bw = 1.60;
+      const by = ishiY + 0.34;
+      const bh = 0.76;
+      // Diagonal rib (line width/height from bottom-center-right of box to spine)
+      slide.addShape(pptx.ShapeType.line, {
+        x: bx + 0.94, y: by + bh - 0.02, w: 0.34, h: spineY - (by + bh - 0.02),
+        line: { color: br.c, width: 1.75 },
+      });
+      // Box body
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: bx, y: by, w: bw, h: bh, rectRadius: 0.05,
+        fill: { color: COLORS.white }, line: { color: br.c, width: 1.1 },
+      });
+      // Colored header strip
+      slide.addShape(pptx.ShapeType.rect, {
+        x: bx, y: by, w: bw, h: 0.21,
+        fill: { color: br.c }, line: { color: br.c, width: 0 },
+      });
+      slide.addText(br.t, {
+        x: bx + 0.04, y: by, w: bw - 0.08, h: 0.21,
+        fontSize: 6.4, bold: true, color: COLORS.white, align: 'center', valign: 'middle', fontFace: FONT,
+      });
+      slide.addText(
+        br.causes.map((c, ci) => ({
+          text: `• ${c}${ci < br.causes.length - 1 ? '\n' : ''}`,
+          options: { bold: ci === 0, fontSize: 6.0, color: '1E293B' },
+        })),
+        {
+          x: bx + 0.06, y: by + 0.24, w: bw - 0.12, h: bh - 0.27,
+          valign: 'top', lineSpacing: 9.5, fontFace: FONT,
+        }
+      );
     });
 
     const botBranches = [
-      { t: 'MAIN-D’ŒUVRE / ORGA', c: '1E40AF', b: '• 4 cultures (FR/CN/KR/PT)\n• Pas de service marketing\n• BE réduit à distance' },
-      { t: 'MOYENS / MATÉRIEL', c: '475569', b: '• Méry fermé → dép. Suzhou\n• Outillages petits Ø\n• Délai ≈ 13 sem. critique' },
+      { t: 'MAIN-D’ŒUVRE / ORGA', c: '1E40AF', causes: ['4 cultures (FR / CN / KR / PT)', 'Pas de service marketing dédié', 'BE réduit, pilotage à distance'] },
+      { t: 'MOYENS / MATÉRIEL', c: '475569', causes: ['Méry fermé → dép. Suzhou', 'Outillages petits Ø spécifiques', 'Délai total ≈ 13 sem. critique'] },
     ];
     botBranches.forEach((br, i) => {
-      const bx = 1.48 + i * 2.08;
-      slide.addShape(pptx.ShapeType.roundRect, { x: bx, y: 4.18, w: 1.92, h: 0.86, rectRadius: 0.05, fill: { color: 'F8FAFC' }, line: { color: br.c, width: 1 } });
-      slide.addText(`${br.t}\n`, { x: bx + 0.06, y: 4.22, w: 1.8, h: 0.2, fontSize: 6.8, bold: true, color: br.c, fontFace: FONT });
-      slide.addText(br.b, { x: bx + 0.06, y: 4.42, w: 1.8, h: 0.58, fontSize: 6.7, color: COLORS.slate, fontFace: FONT });
+      const bx = ishiX + 0.72 + i * 2.02;
+      const bw = 1.88;
+      const by = ishiY + 1.82;
+      const bh = 0.76;
+      // Diagonal rib sloping upward-right to spine (flipV so line goes bottom-left -> top-right)
+      slide.addShape(pptx.ShapeType.line, {
+        x: bx + 0.92, y: spineY, w: 0.36, h: by - spineY + 0.02,
+        flipV: true,
+        line: { color: br.c, width: 1.75 },
+      });
+      // Box body
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: bx, y: by, w: bw, h: bh, rectRadius: 0.05,
+        fill: { color: COLORS.white }, line: { color: br.c, width: 1.1 },
+      });
+      // Colored header strip
+      slide.addShape(pptx.ShapeType.rect, {
+        x: bx, y: by, w: bw, h: 0.21,
+        fill: { color: br.c }, line: { color: br.c, width: 0 },
+      });
+      slide.addText(br.t, {
+        x: bx + 0.04, y: by, w: bw - 0.08, h: 0.21,
+        fontSize: 6.4, bold: true, color: COLORS.white, align: 'center', valign: 'middle', fontFace: FONT,
+      });
+      slide.addText(
+        br.causes.map((c, ci) => ({
+          text: `• ${c}${ci < br.causes.length - 1 ? '\n' : ''}`,
+          options: { bold: ci === 0, fontSize: 6.1, color: '1E293B' },
+        })),
+        {
+          x: bx + 0.07, y: by + 0.24, w: bw - 0.14, h: bh - 0.27,
+          valign: 'top', lineSpacing: 9.5, fontFace: FONT,
+        }
+      );
     });
 
-    slide.addShape(pptx.ShapeType.roundRect, { x: 6.12, y: 3.4, w: 1.56, h: 1.12, rectRadius: 0.08, fill: { color: COLORS.orange } });
-    slide.addText('EFFET / PROBLÈME\n\n100 vs 200 pts/m\nPrix 2 200 € → < 1 800 €\nDélai ≈ 13 sem.', {
-      x: 6.18, y: 3.45, w: 1.44, h: 1.02, fontSize: 7.4, bold: true, color: COLORS.white, align: 'center', valign: 'middle', fontFace: FONT,
+    // Main central spine arrow
+    slide.addShape(pptx.ShapeType.line, {
+      x: ishiX + 0.14, y: spineY, w: 5.06, h: 0,
+      line: { color: COLORS.navy, width: 2.6 },
+    });
+    slide.addShape(pptx.ShapeType.triangle, {
+      x: ishiX + 5.16, y: spineY - 0.08, w: 0.16, h: 0.16,
+      rotate: 90,
+      fill: { color: COLORS.orange }, line: { color: COLORS.orange, width: 0 },
     });
 
-    // Right: Pareto des coûts réels (8 350 €)
-    slide.addShape(pptx.ShapeType.roundRect, { x: 8.0, y: 2.6, w: 4.6, h: 2.68, rectRadius: 0.08, fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.65 } });
-    slide.addText('Pareto 80/20 des coûts — Modulflow 6 pts (8 350 €)\n3 postes = 88 % (Achat + BE + Port CN)', { x: 8.14, y: 2.66, w: 4.32, h: 0.36, fontSize: 8.0, bold: true, color: COLORS.navy, fontFace: FONT });
-    slide.addChart(
-      pptx.ChartType.bar,
-      [{ name: 'Coût (€)', labels: ['Achat Yudo', 'BE/Lanc.', 'Port CN', 'Montage', 'Port EU'], values: [5200, 1100, 1050, 500, 500] }],
-      { x: 8.1, y: 3.04, w: 4.4, h: 1.84, barDir: 'col', showLegend: false, showValue: true, chartColors: [COLORS.teal], catAxisLabelFontSize: 7.0, valAxisLabelFontSize: 6.8, dataLabelFontSize: 7.2, dataLabelColor: COLORS.navy }
+    // Orange Effect Head matching app
+    const fx = ishiX + 5.36;
+    const fy = ishiY + 0.88;
+    const fw = 1.58;
+    const fh = 1.12;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: fx, y: fy, w: fw, h: fh, rectRadius: 0.09,
+      fill: { color: COLORS.orange }, line: { color: COLORS.orange, width: 0 },
+    });
+    slide.addText('EFFET / PROBLÈME', {
+      x: fx + 0.06, y: fy + 0.12, w: fw - 0.12, h: 0.16,
+      fontSize: 6.6, bold: true, color: 'FDE68A', align: 'center', fontFace: FONT,
+    });
+    slide.addText('100 vs 200 pts/m', {
+      x: fx + 0.06, y: fy + 0.30, w: fw - 0.12, h: 0.2,
+      fontSize: 8.6, bold: true, color: COLORS.white, align: 'center', fontFace: FONT,
+    });
+    slide.addText('(−50 % vs équilibre)', {
+      x: fx + 0.06, y: fy + 0.49, w: fw - 0.12, h: 0.16,
+      fontSize: 6.9, bold: true, color: COLORS.white, align: 'center', fontFace: FONT,
+    });
+    slide.addShape(pptx.ShapeType.line, {
+      x: fx + 0.18, y: fy + 0.69, w: fw - 0.36, h: 0,
+      line: { color: 'FDBA74', width: 0.9 },
+    });
+    slide.addText('Prix 2 200 € → < 1 800 €', {
+      x: fx + 0.04, y: fy + 0.74, w: fw - 0.08, h: 0.16,
+      fontSize: 6.8, bold: true, color: COLORS.white, align: 'center', fontFace: FONT,
+    });
+    slide.addText('Délai critique ≈ 13 sem.', {
+      x: fx + 0.04, y: fy + 0.90, w: fw - 0.08, h: 0.14,
+      fontSize: 6.2, color: 'FFEDD5', align: 'center', fontFace: FONT,
+    });
+
+    // 2B. RIGHT: Native Vector Editable Pareto 80/20 matching Mission1AnalyserSlide SVG (with cumulative curve + 80% line!)
+    const px = 7.92;
+    const py = 2.62;
+    const pw = 4.68;
+    const ph = 2.74;
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: px, y: py, w: pw, h: ph, rectRadius: 0.08,
+      fill: { color: COLORS.white }, line: { color: COLORS.line, width: 0.7 },
+    });
+    slide.addText('Pareto 80/20 des coûts — Modulflow 6 pts (8 350 €)', {
+      x: px + 0.14, y: py + 0.07, w: pw - 0.28, h: 0.18,
+      fontSize: 8.1, bold: true, color: COLORS.navy, fontFace: FONT,
+    });
+    slide.addText('3 postes = 88 % du coût (Achat + BE + Port CN)', {
+      x: px + 0.14, y: py + 0.25, w: pw - 0.28, h: 0.16,
+      fontSize: 7.2, bold: true, color: COLORS.orange, fontFace: FONT,
+    });
+
+    const pItems = [
+      { label: 'Achat Yudo', val: 5200, color: COLORS.navy, pct: 62, cum: 62.3 },
+      { label: 'BE / Lanc.', val: 1100, color: COLORS.teal, pct: 13, cum: 75.4 },
+      { label: 'Port CN', val: 1050, color: COLORS.orange, pct: 13, cum: 88.0 },
+      { label: 'Montage', val: 500, color: '64748B', pct: 6, cum: 94.0 },
+      { label: 'Port EU', val: 500, color: '94A3B8', pct: 6, cum: 100.0 },
+    ];
+    const plotX = px + 0.44;
+    const plotY = py + 0.60;
+    const plotW = pw - 0.90;
+    const plotH = 1.44;
+    const maxEur = 6000;
+
+    // Horizontal grid lines + right axis % labels
+    [0, 25, 50, 75, 100].forEach((pct) => {
+      const gy = plotY + plotH - (pct / 100) * plotH;
+      slide.addShape(pptx.ShapeType.line, {
+        x: plotX, y: gy, w: plotW, h: 0,
+        line: { color: 'E2E8F0', width: 0.6 },
+      });
+      slide.addText(`${pct}%`, {
+        x: plotX + plotW + 0.04, y: gy - 0.07, w: 0.36, h: 0.14,
+        fontSize: 6.2, color: COLORS.slateMuted, fontFace: 'Consolas',
+      });
+    });
+    // Left axis labels
+    slide.addText('6k€', { x: px + 0.06, y: plotY - 0.07, w: 0.34, h: 0.14, fontSize: 6.2, color: COLORS.slateMuted, align: 'right', fontFace: 'Consolas' });
+    slide.addText('0€', { x: px + 0.06, y: plotY + plotH - 0.07, w: 0.34, h: 0.14, fontSize: 6.2, color: COLORS.slateMuted, align: 'right', fontFace: 'Consolas' });
+
+    // Dashed Seuil 80 % line
+    const y80 = plotY + plotH - 0.8 * plotH;
+    slide.addShape(pptx.ShapeType.line, {
+      x: plotX, y: y80, w: plotW, h: 0,
+      line: { color: COLORS.orange, width: 1.0, dashType: 'dash' },
+    });
+    slide.addText('Seuil 80 %', {
+      x: plotX + plotW - 0.78, y: y80 - 0.15, w: 0.76, h: 0.14,
+      fontSize: 6.1, bold: true, color: COLORS.orange, align: 'right', fontFace: FONT,
+    });
+
+    // Bars + values + X labels + individual %
+    const slotW = plotW / pItems.length;
+    const barW = 0.44;
+    const cumCoords: Array<{ cx: number; cy: number; cum: number }> = [];
+    pItems.forEach((it, idx) => {
+      const cx = plotX + idx * slotW + slotW / 2;
+      const bh = (it.val / maxEur) * plotH;
+      const by = plotY + plotH - bh;
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: cx - barW / 2, y: by, w: barW, h: bh, rectRadius: 0.03,
+        fill: { color: it.color }, line: { color: it.color, width: 0 },
+      });
+      slide.addText(`${it.val.toLocaleString('fr-FR')}€`, {
+        x: cx - 0.34, y: Math.max(plotY - 0.15, by - 0.15), w: 0.68, h: 0.14,
+        fontSize: 6.1, bold: true, color: COLORS.navy, align: 'center', fontFace: 'Consolas',
+      });
+      slide.addText(it.label, {
+        x: cx - 0.36, y: plotY + plotH + 0.03, w: 0.72, h: 0.14,
+        fontSize: 6.2, bold: true, color: '1E293B', align: 'center', fontFace: FONT,
+      });
+      slide.addText(`${it.pct}%`, {
+        x: cx - 0.3, y: plotY + plotH + 0.16, w: 0.6, h: 0.13,
+        fontSize: 5.9, color: COLORS.slateMuted, align: 'center', fontFace: 'Consolas',
+      });
+      cumCoords.push({ cx, cy: plotY + plotH - (it.cum / 100) * plotH, cum: Math.round(it.cum) });
+    });
+
+    // Cumulative curve line segments
+    for (let i = 0; i < cumCoords.length - 1; i++) {
+      const a = cumCoords[i];
+      const b = cumCoords[i + 1];
+      slide.addShape(pptx.ShapeType.line, {
+        x: a.cx, y: Math.min(a.cy, b.cy), w: b.cx - a.cx, h: Math.abs(b.cy - a.cy),
+        flipV: b.cy < a.cy,
+        line: { color: COLORS.orange, width: 1.8 },
+      });
+    }
+    // Cumulative curve dots & % labels
+    cumCoords.forEach((pt, idx) => {
+      slide.addShape(pptx.ShapeType.ellipse, {
+        x: pt.cx - 0.045, y: pt.cy - 0.045, w: 0.09, h: 0.09,
+        fill: { color: COLORS.white }, line: { color: COLORS.orange, width: 1.4 },
+      });
+      slide.addText(`${pt.cum}%`, {
+        x: pt.cx - 0.22, y: idx === 0 ? pt.cy + 0.06 : pt.cy - 0.17, w: 0.44, h: 0.13,
+        fontSize: 5.8, bold: true, color: 'C2410C', align: 'center', fontFace: 'Consolas',
+      });
+    });
+
+    // Footer strip inside Pareto card
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: px + 0.14, y: py + ph - 0.31, w: pw - 0.28, h: 0.22, rectRadius: 0.04,
+      fill: { color: 'F8FAFC' }, line: { color: 'E2E8F0', width: 0.6 },
+    });
+    slide.addText(
+      [
+        { text: 'Pareto flux : ', options: { bold: true, color: '334155', fontSize: 6.7 } },
+        { text: 'PT 55 % + IT 25 % = ', options: { color: '334155', fontSize: 6.7 } },
+        { text: '80 %', options: { bold: true, color: COLORS.teal, fontSize: 6.7 } },
+      ],
+      { x: px + 0.22, y: py + ph - 0.30, w: 2.9, h: 0.20, valign: 'middle', fontFace: FONT }
     );
-    slide.addText('Pareto flux : PT 55 % + IT 25 % = 80 % des expéditions (Autres 20 %)', { x: 8.14, y: 4.94, w: 4.32, h: 0.24, fontSize: 7.2, bold: true, color: COLORS.teal, align: 'center', fontFace: FONT });
+    slide.addText('Autres 20 %', {
+      x: px + pw - 1.24, y: py + ph - 0.30, w: 1.0, h: 0.20,
+      fontSize: 6.4, color: COLORS.slateMuted, align: 'right', valign: 'middle', fontFace: 'Consolas',
+    });
 
-    // Bottom: 5 Pourquoi chain (5 horizontal boxes)
+    // 3. Bottom: 5 Pourquoi chain with P1–P5 pill badges
     const whys = [
-      { s: 'P1', q: '100 vs 200 pts/m ?', a: 'Délocalisation Asie + prix 2 200 € trop élevés.' },
-      { s: 'P2', q: 'Baisser à 1 800 € seul ?', a: 'Marge chute 4 850 → 2 450 € (~396 pts/m requis !).' },
-      { s: 'P3', q: 'Pourquoi 8 350 € ?', a: '88 % sur Achat (5 200), BE (1 100), Port CN (1 050).' },
-      { s: 'P4', q: 'Pourquoi ces 3 postes ?', a: '34–52 vs 55–65 mm, variantes Ø, transit Méry.' },
-      { s: 'P5', q: 'Cause racine', a: 'Absence de gamme coût-cible & flux direct adaptés.', root: true },
+      { s: 'P1', q: 'Volume 100 vs 200 pts/m ?', a: 'Délocalisation des moules vers l’Asie et prix de vente (2 200 €/pt) trop élevés.' },
+      { s: 'P2', q: 'Baisser à 1 800 € seul ?', a: 'À coût constant (8 350 €), la marge chute de 4 850 € à 2 450 € (~396 pts/m requis).' },
+      { s: 'P3', q: 'Pourquoi le coût = 8 350 € ?', a: '88 % sur 3 postes : Achat Yudo (5 200 €), BE (1 100 €) et Port CN (1 050 €).' },
+      { s: 'P4', q: 'Pourquoi ces 3 postes ?', a: 'Dist. 34–52 vs 55–65 mm, trop de variantes Ø et double transit via Méry.' },
+      { s: 'P5', q: 'Cause racine', a: 'Absence de gamme coût-cible rationalisée et de flux logistique direct adaptés au marché.', root: true },
     ];
     whys.forEach((w, idx) => {
-      const wx = 0.68 + idx * 2.41;
+      const wx = 0.68 + idx * 2.40;
+      const wy = 5.49;
+      const ww = 2.30;
+      const wh = 0.88;
       slide.addShape(pptx.ShapeType.roundRect, {
-        x: wx, y: 5.42, w: 2.31, h: 0.92, rectRadius: 0.06,
+        x: wx, y: wy, w: ww, h: wh, rectRadius: 0.06,
         fill: { color: w.root ? COLORS.navy : COLORS.white },
         line: { color: w.root ? COLORS.navy : COLORS.line, width: 0.7 },
       });
-      slide.addText(`${w.s} · ${w.q}\n`, { x: wx + 0.08, y: 5.48, w: 2.15, h: 0.28, fontSize: 7.0, bold: true, color: w.root ? 'FCD34D' : COLORS.teal, fontFace: FONT });
-      slide.addText(w.a, { x: wx + 0.08, y: 5.76, w: 2.15, h: 0.5, fontSize: 6.9, color: w.root ? COLORS.white : COLORS.slate, fontFace: FONT });
+      // P1-P5 badge
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: wx + 0.09, y: wy + 0.09, w: 0.28, h: 0.18, rectRadius: 0.04,
+        fill: { color: w.root ? COLORS.orange : COLORS.teal },
+      });
+      slide.addText(w.s, {
+        x: wx + 0.09, y: wy + 0.09, w: 0.28, h: 0.18,
+        fontSize: 6.1, bold: true, color: COLORS.white, align: 'center', valign: 'middle', fontFace: FONT,
+      });
+      slide.addText(w.q, {
+        x: wx + 0.42, y: wy + 0.07, w: ww - 0.5, h: 0.24,
+        fontSize: 6.8, bold: true, color: w.root ? 'FCD34D' : COLORS.navy, valign: 'middle', fontFace: FONT,
+      });
+      slide.addText(w.a, {
+        x: wx + 0.09, y: wy + 0.34, w: ww - 0.18, h: 0.48,
+        fontSize: 6.6, bold: !!w.root, color: w.root ? 'F1F5F9' : COLORS.slate, valign: 'top', fontFace: FONT,
+      });
     });
 
-    slide.addText('Rigueur GI : les choix de Ø (cl.1/cl.2, cl.3, EGS, flux direct PT, Modulflow sans plaque) sont des SOLUTIONS → traités sur la slide DÉCIDER.', {
-      x: 0.68, y: 6.44, w: 11.92, h: 0.26, fontSize: 7.2, italic: true, color: COLORS.slateMuted, fontFace: FONT,
+    // Rigueur GI footer box matching the app
+    slide.addShape(pptx.ShapeType.roundRect, {
+      x: 0.68, y: 6.46, w: 11.92, h: 0.30, rectRadius: 0.05,
+      fill: { color: 'F8FAFC' }, line: { color: COLORS.line, width: 0.6 },
     });
+    slide.addText(
+      [
+        { text: 'Rigueur GI : ', options: { bold: true, color: COLORS.teal, italic: false } },
+        { text: 'Les arbitrages techniques (restriction des Ø cl.1/cl.2, classe 3, EGS, flux direct PT, Modulflow sans plaque) sont des ', options: { color: COLORS.slate, italic: true } },
+        { text: 'solutions', options: { bold: true, color: COLORS.slate, italic: true } },
+        { text: ' : ils sont traités à l’étape suivante ', options: { color: COLORS.slate, italic: true } },
+        { text: 'DÉCIDER', options: { bold: true, color: COLORS.slate, italic: true } },
+        { text: ', pas dans ANALYSER.', options: { color: COLORS.slate, italic: true } },
+      ],
+      { x: 0.80, y: 6.46, w: 11.68, h: 0.30, fontSize: 6.9, valign: 'middle', fontFace: FONT }
+    );
   }
 
   // SLIDE 3/8 : DÉCIDER (Arbitrages + Matrice pondérée /5)
