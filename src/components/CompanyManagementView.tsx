@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { FactoryCostCalculatorPanel } from './FactoryCostCalculatorPanel';
+import { ModulflowMarginChartPanel } from './ModulflowMarginChartPanel';
 import { SavedScenariosBar, type ScenarioCompareColumn } from './SavedScenariosBar';
 
 interface SalaryCategoryInput {
@@ -1382,6 +1383,24 @@ export function CompanyManagementView() {
                     </svg>
                   </div>
                 </div>
+
+                {/* Système type Modulflow 6 pts : Coût, Marge & Répartition des frais */}
+                <ModulflowMarginChartPanel
+                  activeScenario={{
+                    scenarioLabel: 'Scénario actif',
+                    pointsPerMonth: state.pointsPerMonth,
+                    avgPointsPerSystem: state.avgPointsPerSystem,
+                    avgPricePerPointEur: state.avgPricePerPointEur,
+                    payrollMonthly: metrics.payrollMonthly,
+                    buildingMonthly: metrics.buildingMonthly,
+                    fleetMonthly: metrics.fleetMonthly,
+                    fleetCarsCount: state.fleetCarsCount,
+                    opexCncLeasingMonthly: metrics.cncDeprMonthly,
+                    opexOtherMonthly: metrics.opexExclDeprMonthly,
+                    fncMonthly: metrics.fncMonthly,
+                    totalHeadcount: metrics.totalHeadcount,
+                  }}
+                />
 
                 {/* Bottom 2-Col: Break-Even Curve + Sensitivity Levers */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
