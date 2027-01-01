@@ -6,6 +6,8 @@ export interface ActiveScenarioFees {
   pointsPerMonth: number;
   avgPointsPerSystem: number;
   avgPricePerPointEur: number;
+  materialSharePct: number;
+  transportPerSystemEur: number;
   payrollMonthly: number;
   buildingMonthly: number;
   fleetMonthly: number;
@@ -14,6 +16,7 @@ export interface ActiveScenarioFees {
   opexOtherMonthly: number;
   fncMonthly: number;
   totalHeadcount: number;
+  globalBreakEvenPoints: number;
 }
 
 interface ModulflowSystemInputs {
@@ -158,6 +161,14 @@ export function ModulflowMarginChartPanel({
     const breakEvenPtsForType =
       effectiveMarginPerPt > 0 ? totalFeesMonthly / effectiveMarginPerPt : Infinity;
 
+    // Reconciliation with global P&L (for same effectivePoints)
+    const pnlPurchaseForSys = effectivePoints * activeScenario.avgPricePerPointEur * (activeScenario.materialSharePct / 100);
+    const pnlTransportForSys =
+      (activeScenario.transportPerSystemEur / Math.max(1, activeScenario.avgPointsPerSystem)) * effectivePoints;
+    const purchaseDiffVsPnl = sysInput.purchaseYudoEur - pnlPurchaseForSys;
+    const transportDiffVsPnl = sysInput.transportCnEur + sysInput.transportEuEur - pnlTransportForSys;
+    const totalVarDiffVsPnl = purchaseDiffVsPnl + transportDiffVsPnl;
+
     return {
       saleTotal,
       directCostTotal,
@@ -172,15 +183,20 @@ export function ModulflowMarginChartPanel({
       netBeforeTaxPerSys,
       netShareOfMarginPct,
       breakEvenPtsForType,
+      pnlPurchaseForSys,
+      pnlTransportForSys,
+      purchaseDiffVsPnl,
+      transportDiffVsPnl,
+      totalVarDiffVsPnl,
     };
   }, [activeScenario, effectivePoints, effectivePricePerPt, sysInput, deductIncludedLabor, includeFncInMargin]);
 
-  // SVG chart dimensions (4 crisp columns matching the user's attached chart)
-  const w = 720;
-  const h = 340;
+  // SVG chart dimensions (full-width 4 columns, legend moved to clean HTML strip below)
+  const w = 540;
+  const h = 305;
   const padL = 62;
-  const padR = 165;
-  const padT = 22;
+  const padR = 16;
+  const padT = 24;
   const padB = 46;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
@@ -239,14 +255,26 @@ export function ModulflowMarginChartPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setSyncWithScenarioPrice((v) => !v)}
-            className={`px-2.5 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
-              syncWithScenarioPrice
-                ? 'bg-sky-700 border-sky-700 text-white'
-                : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-            }`}
+            onClick={() => {
+              const pnlPurch = Math.round(
+                effectivePoints * activeScenario.avgPricePerPointEur * (activeScenario.materialSharePct / 100)
+              );
+              const pnlTotTr = Math.round(
+                (activeScenario.transportPerSystemEur / Math.max(1, activeScenario.avgPointsPerSystem)) *
+                  effectivePoints
+              );
+              const cnShare = Math.round(pnlTotTr * 0.68);
+              setSysInput((prev) => ({
+                ...prev,
+                purchaseYudoEur: pnlPurch,
+                transportCnEur: cnShare,
+                transportEuEur: Math.max(0, pnlTotTr - cnShare),
+              }));
+              setSyncWithScenarioPrice(true);
+            }}
+            className="px-2.5 py-1.5 text-xs font-semibold rounded border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900 transition-colors cursor-pointer whitespace-nowrap"
           >
-            {syncWithScenarioPrice ? 'Prix lié au scénario actif' : 'Utiliser prix scénario actif'}
+            Aligner sur le P&amp;L global
           </button>
           <button
             type="button"
@@ -402,12 +430,47 @@ export function ModulflowMarginChartPanel({
         </div>
       </div>
 
+      {/* Reconciliation callout when Modulflow direct cost differs from global P&L */}
+      {Math.abs(analysis.totalVarDiffVsPnl) >= 50 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-3.5 py-2 text-xs text-amber-950 flex items-start gap-2">
+          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <p>
+            <strong>Pourquoi l’écart avec le Point mort global ?</strong> Sur ce système{' '}
+            {effectivePoints} pts, vos coûts directs saisis ici (
+            <strong>{fmtEur(sysInput.purchaseYudoEur)}</strong> achats +{' '}
+            <strong>{fmtEur(sysInput.transportCnEur + sysInput.transportEuEur)}</strong> transport)
+            diffèrent du P&amp;L global ({activeScenario.materialSharePct} % ={' '}
+            {fmtEur(analysis.pnlPurchaseForSys)} achats + {fmtEur(analysis.pnlTransportForSys)}{' '}
+            transport, base {activeScenario.avgPointsPerSystem} pts/syst.), soit{' '}
+            <strong className="font-mono">
+              {analysis.totalVarDiffVsPnl > 0 ? '+' : ''}
+              {fmtEur(analysis.totalVarDiffVsPnl)}/syst.
+            </strong>{' '}
+            (achats {analysis.purchaseDiffVsPnl >= 0 ? '+' : ''}
+            {fmtEur(analysis.purchaseDiffVsPnl)}, fret {analysis.transportDiffVsPnl >= 0 ? '+' : ''}
+            {fmtEur(analysis.transportDiffVsPnl)}). C’est pourquoi le point mort passe de{' '}
+            <strong className="font-mono">
+              {Number.isFinite(activeScenario.globalBreakEvenPoints)
+                ? `${Math.round(activeScenario.globalBreakEvenPoints)} pts/m`
+                : '—'}
+            </strong>{' '}
+            (P&amp;L) à{' '}
+            <strong className="font-mono">
+              {Number.isFinite(analysis.breakEvenPtsForType)
+                ? `${Math.ceil(analysis.breakEvenPtsForType)} pts/m`
+                : '—'}
+            </strong>{' '}
+            (Modulflow).
+          </p>
+        </div>
+      )}
+
       {/* Main split: 4-column chart (left) + Expense-in-margin table (right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-7 overflow-x-auto bg-[#F4F6F8] border border-slate-200 rounded-lg p-3">
+        <div className="xl:col-span-6 bg-[#F4F6F8] border border-slate-200 rounded-lg p-3 space-y-2.5">
           <svg
             viewBox={`0 0 ${w} ${h}`}
-            className="w-full min-w-[560px] h-auto select-none"
+            className="w-full h-auto select-none"
             role="img"
             aria-label="Coût système 6 pts Modulflow et répartition des frais dans la marge"
           >
@@ -736,45 +799,6 @@ export function ModulflowMarginChartPanel({
               );
             })()}
 
-            {/* Chart Legend (right side, mirroring user's layout) */}
-            <g transform={`translate(${w - padR + 14}, ${padT + 6})`}>
-              <text x={0} y={0} fontSize="9.4" fontWeight="700" fill="#0F172A">
-                Coût système (col. 1–3)
-              </text>
-              {[
-                { label: 'Marge brute', color: '#127A3B' },
-                { label: 'Transport Europe', color: '#475569' },
-                { label: 'Montage', color: '#64748B' },
-                { label: 'BE / Lancement', color: '#0E7490' },
-                { label: 'Transport CN', color: '#9333EA' },
-                { label: 'Achat Modulflow Yudo', color: '#2563EB' },
-                { label: 'Coût total direct', color: '#E06324' },
-                { label: 'Prix de vente', color: '#0F5C6E' },
-              ].map((it, idx) => (
-                <g key={it.label} transform={`translate(0, ${14 + idx * 14.5})`}>
-                  <rect x={0} y={-7.5} width={8.5} height={8.5} fill={it.color} rx={1.5} />
-                  <text x={13} y={0} fontSize="8.7" fill="#334155">
-                    {it.label}
-                  </text>
-                </g>
-              ))}
-
-              <text x={0} y={144} fontSize="9.4" fontWeight="700" fill="#0F172A">
-                Frais / marge (col. 4)
-              </text>
-              {[
-                { label: 'Résultat net (reste)', color: '#10B981' },
-                ...analysis.feeLines.map((f) => ({ label: f.short, color: f.color })),
-              ].map((it, idx) => (
-                <g key={it.label} transform={`translate(0, ${158 + idx * 14.5})`}>
-                  <rect x={0} y={-7.5} width={8.5} height={8.5} fill={it.color} rx={1.5} />
-                  <text x={13} y={0} fontSize="8.7" fill="#334155">
-                    {it.label}
-                  </text>
-                </g>
-              ))}
-            </g>
-
             {/* Bottom Title */}
             <text
               x={(padL + (w - padR)) / 2}
@@ -787,16 +811,50 @@ export function ModulflowMarginChartPanel({
               Système type à {effectivePricePerPt.toLocaleString('fr-FR')} €/pt : coût système {effectivePoints} pts &amp; absorption des frais
             </text>
           </svg>
+
+          {/* Clean unclipped HTML legend below SVG */}
+          <div className="border-t border-slate-200 pt-2 px-1 space-y-1.5 text-[10.5px] text-slate-700">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-bold text-slate-900">Col. 1–3 :</span>
+              {[
+                { label: 'Prix vente', color: '#0F5C6E' },
+                { label: 'Coût total', color: '#E06324' },
+                { label: 'Achat Yudo', color: '#2563EB' },
+                { label: 'Transp. CN', color: '#9333EA' },
+                { label: 'BE / Lanc.', color: '#0E7490' },
+                { label: 'Montage', color: '#64748B' },
+                { label: 'Transp. EU', color: '#475569' },
+                { label: 'Marge brute', color: '#127A3B' },
+              ].map((it) => (
+                <span key={it.label} className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ backgroundColor: it.color }} />
+                  <span>{it.label}</span>
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-bold text-slate-900">Col. 4 (frais / marge) :</span>
+              {[
+                ...analysis.feeLines.map((f) => ({ label: f.short, color: f.color })),
+                { label: 'Reste net', color: '#10B981' },
+              ].map((it) => (
+                <span key={it.label} className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded-xs inline-block" style={{ backgroundColor: it.color }} />
+                  <span>{it.label}</span>
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Right: Detailed expense distribution table inside the margin */}
-        <div className="xl:col-span-5 space-y-3">
-          <div className="border border-slate-200 rounded-lg overflow-hidden">
+        <div className="xl:col-span-6 space-y-3">
+          <div className="border border-slate-200 rounded-lg overflow-hidden overflow-x-auto">
             <div className="bg-[#0B192C] text-white px-3.5 py-2 flex items-center justify-between gap-2">
               <span className="text-xs font-bold">
                 Répartition des frais dans la marge ({fmtEur(analysis.margin)})
               </span>
-              <span className="text-[11px] font-mono text-sky-300">
+              <span className="text-[11px] font-mono text-sky-300 whitespace-nowrap">
                 {effectivePoints} pts / syst.
               </span>
             </div>
@@ -805,19 +863,19 @@ export function ModulflowMarginChartPanel({
               <thead>
                 <tr className="bg-slate-100 text-slate-600 text-[10.5px] uppercase tracking-wider border-b border-slate-200">
                   <th className="text-left py-2 px-3">Poste de frais</th>
-                  <th className="text-right py-2 px-2">€/mois</th>
-                  <th className="text-right py-2 px-2">€/syst.</th>
-                  <th className="text-right py-2 px-3">% marge</th>
+                  <th className="text-right py-2 px-2 whitespace-nowrap">€/mois</th>
+                  <th className="text-right py-2 px-2 whitespace-nowrap">€/syst.</th>
+                  <th className="text-right py-2 px-3 whitespace-nowrap">% marge</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-mono tabular-nums">
                 <tr className="bg-emerald-50/70 font-bold text-emerald-900">
                   <td className="py-2 px-3 font-sans">Marge brute système</td>
-                  <td className="py-2 px-2 text-right">
+                  <td className="py-2 px-2 text-right whitespace-nowrap">
                     {fmtEur(analysis.margin * analysis.systemsPerMonth)}
                   </td>
-                  <td className="py-2 px-2 text-right">{fmtEur(analysis.margin)}</td>
-                  <td className="py-2 px-3 text-right">100,0 %</td>
+                  <td className="py-2 px-2 text-right whitespace-nowrap">{fmtEur(analysis.margin)}</td>
+                  <td className="py-2 px-3 text-right whitespace-nowrap">100,0 %</td>
                 </tr>
 
                 {analysis.feeLines.map((line) => {
@@ -833,13 +891,13 @@ export function ModulflowMarginChartPanel({
                           <span>{line.label}</span>
                         </span>
                       </td>
-                      <td className="py-1.5 px-2 text-right text-slate-500">
+                      <td className="py-1.5 px-2 text-right text-slate-500 whitespace-nowrap">
                         {fmtEur(line.monthly)}
                       </td>
-                      <td className="py-1.5 px-2 text-right font-semibold text-slate-900">
+                      <td className="py-1.5 px-2 text-right font-semibold text-slate-900 whitespace-nowrap">
                         −{fmtEur(line.perSys)}
                       </td>
-                      <td className="py-1.5 px-3 text-right text-slate-700">
+                      <td className="py-1.5 px-3 text-right text-slate-700 whitespace-nowrap">
                         {fmtPct(pctOfMargin)}
                       </td>
                     </tr>
@@ -848,9 +906,9 @@ export function ModulflowMarginChartPanel({
 
                 <tr className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
                   <td className="py-2 px-3 font-sans">Total frais imputés</td>
-                  <td className="py-2 px-2 text-right">{fmtEur(analysis.totalFeesMonthly)}</td>
-                  <td className="py-2 px-2 text-right">−{fmtEur(analysis.totalFeesPerSys)}</td>
-                  <td className="py-2 px-3 text-right">
+                  <td className="py-2 px-2 text-right whitespace-nowrap">{fmtEur(analysis.totalFeesMonthly)}</td>
+                  <td className="py-2 px-2 text-right whitespace-nowrap">−{fmtEur(analysis.totalFeesPerSys)}</td>
+                  <td className="py-2 px-3 text-right whitespace-nowrap">
                     {analysis.margin > 0
                       ? fmtPct((analysis.totalFeesPerSys / analysis.margin) * 100)
                       : '—'}
@@ -865,11 +923,11 @@ export function ModulflowMarginChartPanel({
                   <td className="py-2.5 px-3 font-sans">
                     {isLoss ? 'Manque à couvrir (avant IS)' : 'Reste net (avant IS)'}
                   </td>
-                  <td className="py-2.5 px-2 text-right">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap">
                     {fmtEur(analysis.netBeforeTaxPerSys * analysis.systemsPerMonth)}
                   </td>
-                  <td className="py-2.5 px-2 text-right">{fmtEur(analysis.netBeforeTaxPerSys)}</td>
-                  <td className="py-2.5 px-3 text-right">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap">{fmtEur(analysis.netBeforeTaxPerSys)}</td>
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     {analysis.margin > 0 ? fmtPct(analysis.netShareOfMarginPct) : '—'}
                   </td>
                 </tr>

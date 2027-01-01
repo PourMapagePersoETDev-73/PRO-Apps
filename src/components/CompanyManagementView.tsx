@@ -1391,6 +1391,8 @@ export function CompanyManagementView() {
                     pointsPerMonth: state.pointsPerMonth,
                     avgPointsPerSystem: state.avgPointsPerSystem,
                     avgPricePerPointEur: state.avgPricePerPointEur,
+                    materialSharePct: state.materialSharePct,
+                    transportPerSystemEur: state.transportPerSystemEur,
                     payrollMonthly: metrics.payrollMonthly,
                     buildingMonthly: metrics.buildingMonthly,
                     fleetMonthly: metrics.fleetMonthly,
@@ -1399,6 +1401,7 @@ export function CompanyManagementView() {
                     opexOtherMonthly: metrics.opexExclDeprMonthly,
                     fncMonthly: metrics.fncMonthly,
                     totalHeadcount: metrics.totalHeadcount,
+                    globalBreakEvenPoints: metrics.breakEvenPoints,
                   }}
                 />
 

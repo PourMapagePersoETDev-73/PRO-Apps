@@ -385,6 +385,7 @@ export interface JobApplicationRecord {
   autreInfo: string;
   refAnnonce: string;
   lienAnnonce: string;
+  canal?: string; // APEC, HelloWork, Indeed, LinkedIn, France Travail, etc.
   contrat: string;
   salaire: string;
   experienceRequise: string;

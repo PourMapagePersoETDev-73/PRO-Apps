@@ -212,6 +212,7 @@ const SYS_JOB_META_MEMO_ID = 'sys_job_meta_v1';
 
 interface SysJobMetaEntry {
   relanceDetails?: string;
+  canal?: string;
 }
 
 function serializeEntretiensMapSafely(
@@ -265,8 +266,12 @@ function serializeJobMetaMapSafely(
   const compact: Record<string, SysJobMetaEntry> = {};
   for (const [jobId, meta] of Object.entries(map)) {
     const rd = meta.relanceDetails ? clampStr(meta.relanceDetails, 180) : undefined;
-    if (!rd) continue;
-    const candidate = { ...compact, [jobId]: { relanceDetails: rd } };
+    const cn = meta.canal ? clampStr(meta.canal, 60) : undefined;
+    if (!rd && !cn) continue;
+    const entry: SysJobMetaEntry = {};
+    if (rd) entry.relanceDetails = rd;
+    if (cn) entry.canal = cn;
+    const candidate = { ...compact, [jobId]: entry };
     if (utf8Encoder.encode(JSON.stringify(candidate)).length > maxBytes) {
       break;
     }
@@ -292,8 +297,12 @@ function buildCloudMemosWithEntretiens(
       entretiensMap[docId] = cleanRounds;
     }
     const relanceDetails = clampStr(job.relanceDetails, 400).trim();
-    if (relanceDetails) {
-      jobMetaMap[docId] = { relanceDetails };
+    const canal = clampStr(job.canal, 60).trim();
+    if (relanceDetails || canal) {
+      const entry: SysJobMetaEntry = {};
+      if (relanceDetails) entry.relanceDetails = relanceDetails;
+      if (canal) entry.canal = canal;
+      jobMetaMap[docId] = entry;
     }
   }
   const result = [...userMemos];
@@ -1433,12 +1442,14 @@ export async function loadOrSeedCloudWorkspace(
         if (parsed && typeof parsed === 'object') {
           for (const [jobDocId, metaVal] of Object.entries(parsed)) {
             if (metaVal && typeof metaVal === 'object') {
-              const rd = clampStr(
-                (metaVal as Record<string, unknown>).relanceDetails,
-                400
-              ).trim();
-              if (rd) {
-                sysJobMetaMap[jobDocId] = { relanceDetails: rd };
+              const obj = metaVal as Record<string, unknown>;
+              const rd = clampStr(obj.relanceDetails, 400).trim();
+              const cn = clampStr(obj.canal, 60).trim();
+              if (rd || cn) {
+                const entry: SysJobMetaEntry = {};
+                if (rd) entry.relanceDetails = rd;
+                if (cn) entry.canal = cn;
+                sysJobMetaMap[jobDocId] = entry;
               }
             }
           }
@@ -1460,10 +1471,12 @@ export async function loadOrSeedCloudWorkspace(
       : [];
     const mergedRounds = rawRounds.length > 0 ? rawRounds : sysEntretiensMap[d.id] ?? [];
     const metaRelanceDetails = sysJobMetaMap[d.id]?.relanceDetails;
+    const metaCanal = sysJobMetaMap[d.id]?.canal;
     const clean: JobApplicationRecord = {
       ...stripped,
       entretiens: mergedRounds.length > 0 ? mergedRounds : undefined,
       relanceDetails: metaRelanceDetails || stripped.relanceDetails || undefined,
+      canal: metaCanal || stripped.canal || undefined,
     };
     hashes.jobs.set(d.id, JSON.stringify(sanitizeJobPayload(clean, uid)));
     return clean;

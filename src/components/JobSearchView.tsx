@@ -16,6 +16,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Filter,
+  Globe,
   Hourglass,
   Link2,
   Loader2,
@@ -74,6 +75,16 @@ import {
   reanalyzeJobFromStoredFields,
   type AnalyzedJobPayload,
 } from '../utils/localJobAnalyzer';
+import { JobChannelsWatchPanel } from './JobChannelsWatchPanel';
+import {
+  type JobChannelConfig,
+  computeChannelWatchList,
+  detectJobChannelFromUrl,
+  getChannelBadgeClasses,
+  getEffectiveJobChannel,
+  loadJobChannelsFromStorage,
+  saveJobChannelsToStorage,
+} from '../data/jobChannelsData';
 import type {
   JobApplicationRecord,
   JobApplicationStatus,
@@ -83,7 +94,14 @@ import type {
   TargetCompanyWatch,
 } from '../types/app';
 
-export type JobTrackerTabId = 'ranking' | 'excel' | 'stats' | 'companies' | 'submit' | 'planning';
+export type JobTrackerTabId =
+  | 'ranking'
+  | 'excel'
+  | 'stats'
+  | 'companies'
+  | 'channels'
+  | 'submit'
+  | 'planning';
 type ApplicationBucketFilter = 'all' | 'to_apply' | 'sent' | 'standby';
 type CompanyBucketFilter = 'all' | 'due' | 'favorites';
 
@@ -305,6 +323,10 @@ export function JobSearchView({
   const [bucketFilter, setBucketFilter] = useState<ApplicationBucketFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [channelFilter, setChannelFilter] = useState<string>('ALL');
+  const [jobChannels, setJobChannels] = useState<JobChannelConfig[]>(() =>
+    loadJobChannelsFromStorage()
+  );
   const [selectedJobId, setSelectedJobId] = useState<string>(jobs[0]?.id ?? '');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [hasUnsavedEdit, setHasUnsavedEdit] = useState(false);
@@ -351,10 +373,84 @@ export function JobSearchView({
   const [mContrat, setMContrat] = useState('CDI');
   const [mSalaire, setMSalaire] = useState('');
   const [mLien, setMLien] = useState('');
+  const [mCanal, setMCanal] = useState('');
   const [mScore, setMScore] = useState('7.5');
   const [mStatut, setMStatut] = useState<JobApplicationStatus>('À postuler');
   const [mDateEnvoi, setMDateEnvoi] = useState('');
   const [mNotes, setMNotes] = useState('');
+
+  const updateJobChannels = (next: JobChannelConfig[]) => {
+    setJobChannels(next);
+    saveJobChannelsToStorage(next);
+  };
+
+  const channelWatchList = useMemo(
+    () => computeChannelWatchList(jobChannels, jobs, todayIso),
+    [jobChannels, jobs, todayIso]
+  );
+
+  const overdueChannels = useMemo(
+    () =>
+      channelWatchList
+        .filter((c) => c.status === 'due')
+        .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0)),
+    [channelWatchList]
+  );
+
+  const channelNameOptions = useMemo(() => {
+    const names = jobChannels.map((c) => c.name);
+    for (const j of jobs) {
+      const eff = getEffectiveJobChannel(j);
+      if (eff && !names.includes(eff)) names.push(eff);
+    }
+    return names;
+  }, [jobChannels, jobs]);
+
+  const handleMarkChannelCheckedToday = (channelId: string) => {
+    const next = jobChannels.map((c) =>
+      c.id === channelId ? { ...c, manualLastCheckedDate: todayIso } : c
+    );
+    updateJobChannels(next);
+    const label = jobChannels.find((c) => c.id === channelId)?.name ?? 'Site';
+    setSavedNotice(`${label} marqué comme vérifié aujourd'hui ✓`);
+  };
+
+  const handleUpdateChannel = (
+    channelId: string,
+    patch: Partial<JobChannelConfig>
+  ) => {
+    const next = jobChannels.map((c) => (c.id === channelId ? { ...c, ...patch } : c));
+    updateJobChannels(next);
+  };
+
+  const handleAddChannel = (entry: {
+    name: string;
+    url: string;
+    checkFrequencyDays: number;
+  }) => {
+    const cleanName = entry.name.trim();
+    if (!cleanName) return;
+    if (
+      jobChannels.some((c) => c.name.toLowerCase() === cleanName.toLowerCase())
+    ) {
+      setSavedNotice(`Le site « ${cleanName} » existe déjà dans votre suivi.`);
+      return;
+    }
+    const created: JobChannelConfig = {
+      id: `custom-${Date.now()}`,
+      name: cleanName,
+      url: entry.url.trim(),
+      checkFrequencyDays: Math.max(1, Math.min(90, entry.checkFrequencyDays || 7)),
+      manualLastCheckedDate: '',
+      isCustom: true,
+    };
+    updateJobChannels([...jobChannels, created]);
+    setSavedNotice(`Site « ${cleanName} » ajouté au suivi ✓`);
+  };
+
+  const handleDeleteChannel = (channelId: string) => {
+    updateJobChannels(jobChannels.filter((c) => c.id !== channelId));
+  };
 
   const situationsById = useMemo(
     () => new Map(ENGINEERING_SITUATIONS.map((s) => [s.id, s])),
@@ -534,14 +630,17 @@ export function JobSearchView({
         }
         if (bucketFilter === 'to_apply' && isJobSentOrInProgressStatus(j.statut)) return false;
         if (bucketFilter === 'sent' && !isJobSentOrInProgressStatus(j.statut)) return false;
+        if (channelFilter !== 'ALL') {
+          if (getEffectiveJobChannel(j) !== channelFilter) return false;
+        }
         if (q) {
-          const blob = `${j.entreprise} ${j.poste} ${j.adresse} ${j.descriptionPoste} ${j.contact} ${j.notes}`.toLowerCase();
+          const blob = `${j.entreprise} ${j.poste} ${j.adresse} ${j.descriptionPoste} ${j.contact} ${j.notes} ${getEffectiveJobChannel(j)}`.toLowerCase();
           if (!blob.includes(q)) return false;
         }
         return true;
       })
       .sort((a, b) => a.excelOrder - b.excelOrder);
-  }, [jobs, hideClosed, hideIgnored, bucketFilter, statusFilter, searchQuery]);
+  }, [jobs, hideClosed, hideIgnored, bucketFilter, statusFilter, channelFilter, searchQuery]);
 
   const selectedJob = useMemo(() => {
     return (
@@ -576,6 +675,7 @@ export function JobSearchView({
     setMContrat('CDI');
     setMSalaire('');
     setMLien('');
+    setMCanal('');
     setMScore('7.5');
     setMStatut('À postuler');
     setMDateEnvoi('');
@@ -862,7 +962,7 @@ export function JobSearchView({
   };
 
   const handleDownloadCsv = () => {
-    const csv = exportJobsToCsv(jobs);
+    const csv = exportJobsToCsv(jobs, getEffectiveJobChannel);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1171,6 +1271,7 @@ export function JobSearchView({
         autreInfo: a.autreInfo || '',
         refAnnonce: a.refAnnonce || '',
         lienAnnonce: urlToScan,
+        canal: urlToScan ? detectJobChannelFromUrl(urlToScan) : undefined,
         contrat: a.contrat || 'CDI',
         salaire:
           a.salaire &&
@@ -1248,6 +1349,7 @@ export function JobSearchView({
       autreInfo: '',
       refAnnonce: '',
       lienAnnonce: mLien.trim(),
+      canal: mCanal.trim() || (mLien.trim() ? detectJobChannelFromUrl(mLien.trim()) : undefined),
       contrat: mContrat.trim() || 'CDI',
       salaire: mSalaire.trim(),
       experienceRequise: '',
@@ -1286,6 +1388,7 @@ export function JobSearchView({
     setMContrat('CDI');
     setMSalaire('');
     setMLien('');
+    setMCanal('');
     setMScore('7.5');
     setMStatut('À postuler');
     setMDateEnvoi('');
@@ -1699,6 +1802,14 @@ export function JobSearchView({
                     : `Entreprises (${companies.length})`,
                 icon: Building2,
               },
+              {
+                id: 'channels' as const,
+                label:
+                  overdueChannels.length > 0
+                    ? `Sites emploi (${overdueChannels.length} à voir)`
+                    : `Sites emploi (${jobChannels.length})`,
+                icon: Globe,
+              },
               { id: 'submit' as const, label: 'Soumettre / IA', icon: Sparkles },
               {
                 id: 'planning' as const,
@@ -1776,6 +1887,31 @@ export function JobSearchView({
             </div>
           )}
         </div>
+
+        {overdueChannels.length > 0 && activeTab !== 'channels' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-rose-50 border border-rose-200 rounded-lg text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-rose-900">
+              <Globe className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              <span className="font-bold">Sites emploi à consulter :</span>
+              <span className="text-rose-800">
+                {overdueChannels
+                  .slice(0, 4)
+                  .map((c) => `${c.config.name} (${c.daysSince} j)`)
+                  .join(' · ')}
+                {overdueChannels.length > 4
+                  ? ` +${overdueChannels.length - 4} autre(s)`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('channels')}
+              className="px-2.5 py-1 text-[11px] font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-md cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              Ouvrir suivi des dates
+            </button>
+          </div>
+        )}
 
         {(activeTab === 'ranking' || activeTab === 'excel') && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
@@ -3021,6 +3157,38 @@ export function JobSearchView({
                       )}
                     </div>
 
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Canal / site :
+                      </span>
+                      <select
+                        value={getEffectiveJobChannel(selectedJob)}
+                        onChange={(e) =>
+                          updateJob(selectedJob.id, { canal: e.target.value })
+                        }
+                        aria-label="Canal ou site de l'annonce"
+                        className={`px-2 py-1 text-[11px] font-bold rounded-md border cursor-pointer ${getChannelBadgeClasses(
+                          getEffectiveJobChannel(selectedJob)
+                        )}`}
+                      >
+                        {channelNameOptions.map((name) => (
+                          <option key={name} value={name} className="bg-white text-slate-900">
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                      {!selectedJob.canal && selectedJob.lienAnnonce.trim() && (
+                        <span className="text-[10px] text-slate-400">
+                          (détecté automatiquement via le lien)
+                        </span>
+                      )}
+                      {selectedJob.dateParution && (
+                        <span className="text-[10px] text-slate-500">
+                          · Met à jour la veille au {formatFrDate(selectedJob.dateParution)}
+                        </span>
+                      )}
+                    </div>
+
                     {rescanSuccess && (
                       <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-bold flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -3930,6 +4098,32 @@ export function JobSearchView({
                   </option>
                 ))}
               </select>
+              <select
+                value={channelFilter}
+                onChange={(e) => setChannelFilter(e.target.value)}
+                className="text-xs font-bold border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
+              >
+                <option value="ALL">Tous les canaux</option>
+                {channelNameOptions.map((name) => {
+                  const count = jobs.filter(
+                    (j) => getEffectiveJobChannel(j) === name
+                  ).length;
+                  return (
+                    <option key={name} value={name}>
+                      {name} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+              {channelFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setChannelFilter('ALL')}
+                  className="text-[11px] font-bold text-sky-700 hover:underline cursor-pointer"
+                >
+                  Réinitialiser canal
+                </button>
+              )}
               <span className="text-xs text-slate-500 tabular-nums">
                 {excelJobs.length} ligne(s) affichée(s)
               </span>
@@ -4105,6 +4299,28 @@ export function JobSearchView({
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                           )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <select
+                            value={getEffectiveJobChannel(job)}
+                            onChange={(e) =>
+                              updateJob(job.id, { canal: e.target.value })
+                            }
+                            aria-label={`Canal ${job.entreprise}`}
+                            className={`px-1.5 py-0.5 text-[10px] font-bold rounded border cursor-pointer ${getChannelBadgeClasses(
+                              getEffectiveJobChannel(job)
+                            )}`}
+                          >
+                            {channelNameOptions.map((name) => (
+                              <option
+                                key={name}
+                                value={name}
+                                className="bg-white text-slate-900"
+                              >
+                                {name}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </td>
                       <td className="py-2 px-2.5 space-y-1">
@@ -4732,10 +4948,32 @@ export function JobSearchView({
                     <input
                       type="url"
                       value={mLien}
-                      onChange={(e) => setMLien(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setMLien(val);
+                        if (val.trim()) {
+                          setMCanal(detectJobChannelFromUrl(val));
+                        }
+                      }}
                       placeholder="https://..."
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg"
                     />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Canal / site source
+                    </label>
+                    <select
+                      value={mCanal || (mLien.trim() ? detectJobChannelFromUrl(mLien) : 'Autre')}
+                      onChange={(e) => setMCanal(e.target.value)}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+                    >
+                      {channelNameOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -4911,6 +5149,31 @@ export function JobSearchView({
             })}
           </div>
         </div>
+      )}
+
+      {/* TAB: SITES EMPLOI / CANAUX DE SOURCING */}
+      {activeTab === 'channels' && (
+        <JobChannelsWatchPanel
+          summaries={channelWatchList}
+          todayIso={todayIso}
+          onMarkCheckedToday={handleMarkChannelCheckedToday}
+          onUpdateChannel={handleUpdateChannel}
+          onAddChannel={handleAddChannel}
+          onDeleteChannel={handleDeleteChannel}
+          onFilterByChannel={(channelName) => {
+            setChannelFilter(channelName);
+            setStatusFilter('ALL');
+            setBucketFilter('all');
+            setHideClosed(false);
+            setHideIgnored(false);
+            setActiveTab('excel');
+          }}
+          onOpenOffer={(jobId) => {
+            setSelectedJobId(jobId);
+            setActiveTab('ranking');
+          }}
+          sanitizeUrl={sanitizeExternalUrl}
+        />
       )}
 
       {/* TAB 5: ENTREPRISES À SUIVRE (VEILLE SITES CARRIÈRES) */}

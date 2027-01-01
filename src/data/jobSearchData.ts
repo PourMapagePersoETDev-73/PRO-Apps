@@ -2237,7 +2237,10 @@ export const INITIAL_JOB_OFFERS: JobApplicationRecord[] = [
   },
 ];
 
-export function exportJobsToCsv(jobs: JobApplicationRecord[]): string {
+export function exportJobsToCsv(
+  jobs: JobApplicationRecord[],
+  channelResolver?: (job: JobApplicationRecord) => string
+): string {
   const headers = [
     'Score /10',
     'Compatibilite %',
@@ -2255,6 +2258,7 @@ export function exportJobsToCsv(jobs: JobApplicationRecord[]): string {
     'Deplacements',
     'Autre',
     'Ref annonce',
+    'Canal / Site',
     'Lien annonce',
     'Contrat',
     'Salaire',
@@ -2292,6 +2296,7 @@ export function exportJobsToCsv(jobs: JobApplicationRecord[]): string {
       j.deplacements,
       j.autreInfo,
       j.refAnnonce,
+      channelResolver ? channelResolver(j) : j.canal || '',
       j.lienAnnonce,
       j.contrat,
       j.salaire,
