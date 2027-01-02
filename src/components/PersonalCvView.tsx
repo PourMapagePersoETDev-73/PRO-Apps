@@ -49,6 +49,7 @@ import {
 import type { BuiltinRouteId } from '../types/app';
 import { assetUrl } from '../utils/assetUrl';
 import { Mission1K2025Panel } from './Mission1K2025Panel';
+import { Mission2SupplyChainPanel } from './Mission2SupplyChainPanel';
 
 export type PersonalCvTabId = 'cv' | 'situations' | 'enterprise';
 
@@ -1196,6 +1197,7 @@ export function PersonalCvView({
           </div>
 
           {selectedSituation.id === 'sit-1' && <Mission1K2025Panel />}
+          {selectedSituation.id === 'sit-2' && <Mission2SupplyChainPanel />}
 
           {/* Jury Proofs & Academic Notions Comparison Table */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
